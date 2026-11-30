@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f97316">
 <title>AC711 — ระบบบริหารร้านอะไหล่รถยนต์และสาขาบนคลาวด์ | www.ac711.com</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23f97316%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2241%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%2Csans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2216%22%20fill%3D%22%23ffffff%22%3EAC711%3C%2Ftext%3E%3Crect%20x%3D%228%22%20y%3D%2250%22%20width%3D%2248%22%20height%3D%225%22%20rx%3D%222%22%20fill%3D%22%23ffffff%22%2F%3E%3C%2Fsvg%3E%0A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2220%22%20fill%3D%22%23F47920%22%2F%3E%3Ctext%20x%3D%2250%22%20y%3D%2247%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%2CHelvetica%2Csans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2238%22%20fill%3D%22%23fff%22%3EAC%3C%2Ftext%3E%3Ctext%20x%3D%2250%22%20y%3D%2288%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%2CHelvetica%2Csans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2244%22%20fill%3D%22%23fff%22%3E711%3C%2Ftext%3E%3C%2Fsvg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -44,6 +44,7 @@ img{max-width:100%;display:block}
 .login .box::before{content:'';position:absolute;inset:0 0 auto 0;height:0.4rem;background:var(--hazard)}
 .brand{display:flex;align-items:center;gap:0.8rem}
 .brand .mark{width:3.0667rem;height:3.0667rem;border-radius:0.8rem;background:var(--amber);color:var(--amber-ink);display:grid;place-items:center;font-weight:800;font-size:1.1333rem;flex:none;letter-spacing:.02em}
+.brand .mark{background:none;padding:0;overflow:hidden}.brand .mark svg{width:100%;height:100%;display:block}
 .brand b{font-size:1.2rem;display:block;line-height:1.2}.brand small{color:var(--muted);font-size:0.8rem;letter-spacing:.12em}
 .login .hint{font-size:0.8333rem;color:var(--muted);margin-top:0.9333rem;line-height:1.6}
 
@@ -2392,6 +2393,7 @@ const PAGE_TABS = {
 const Pages = {};
 /* ===================== AC711 Cloud — เว็บไซต์ www.ac711.com / เข้าสู่ระบบ / สมัครทดลองใช้ฟรี 30 วัน ===================== */
 const APP_VERSION = '1.0.29';
+const LOGO_SVG = '<svg class="logo" viewBox="0 0 100 100" aria-label="AC711"><rect width="100" height="100" rx="20" fill="#F47920"/><text x="50" y="47" text-anchor="middle" font-family="Prompt,Arial,Helvetica,sans-serif" font-weight="800" font-size="38" letter-spacing="-1" fill="#fff">AC</text><text x="50" y="88" text-anchor="middle" font-family="Prompt,Arial,Helvetica,sans-serif" font-weight="800" font-size="44" letter-spacing="-1" fill="#fff">711</text></svg>';
 const PLAN = { name: 'AC711 Cloud รายปี', price: 18000, vat: 7, trial_days: 30, site: 'www.ac711.com', sales_email: 'sale@ac711.com', privacy_version: '1.0', privacy_date: '5 กันยายน 2569', controller: '[ชื่อนิติบุคคลผู้ให้บริการ AC711]', dpo_email: '[อีเมลเจ้าหน้าที่คุ้มครองข้อมูลส่วนบุคคล]', address: '[ที่อยู่ผู้ให้บริการ]' };
 const Site = {
   KEY: 'ac711_accounts',
@@ -2424,7 +2426,7 @@ const Site = {
       ins('staff', { username: a.email, password: a.password, name: a.name, role: 'owner', branch_id: hq ? hq.id : 1, phone: a.phone || '', email: a.email, pin: '1234', active: 1, last_login: null, trial_end: Site.expiry(a), company: a.company });
     });
   },
-  brand(small = '') { return `<a class="brand" href="#/"><div class="mark">711</div><div><b>AC711</b>${small ? `<small>${esc(small)}</small>` : ''}</div></a>`; },
+  brand(small = '') { return `<a class="brand" href="#/"><div class="mark">${LOGO_SVG}</div><div><b>AC711</b>${small ? `<small>${esc(small)}</small>` : ''}</div></a>`; },
   icon(n) {
     const d = { pos: 'M4 6h16v10H4zM8 20h8M12 16v4', stock: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', cloud: 'M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z', online: 'M6 6h15l-1.5 8h-12zM6 6L5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z', book: 'M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z', ai: 'M12 3v3M8 8h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM9 13h.01M15 13h.01M4 12H3M21 12h-1', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', mail: 'M3 6h18v12H3zM3 7l9 6 9-6' }[n] || '';
     return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -2649,7 +2651,7 @@ const Admin = {
     if (!Admin.ok()) return Admin.loginPage();
     const p = q.p || 'dash'; const pend = Site.payments().filter(x => x.status === 'pending').length;
     const NAVA = [['dash', '🏠', 'แดชบอร์ด'], ['tenants', '🏪', 'ผู้ใช้บริการ'], ['payments', '💳', 'แจ้งชำระเงิน', pend], ['usage', '📈', 'บันทึกการใช้งาน'], ['site', '🌐', 'เนื้อหาเว็บไซต์'], ['settings', '⚙️', 'ตั้งค่าแอดมิน']];
-    $('#root').innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><div class="mark">711</div><b>AC711 Admin Console</b></div><div class="grow"></div><a class="btn sm" href="#/" target="_blank">🌐 ดูหน้าเว็บ</a><div class="userchip" id="aout" title="ออกจากระบบ"><div class="av">A</div><div class="t"><b>ผู้ดูแลระบบ</b><span>ออกจากระบบ</span></div></div></header>
+    $('#root').innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><div class="mark">${LOGO_SVG}</div><b>AC711 Admin Console</b></div><div class="grow"></div><a class="btn sm" href="#/" target="_blank">🌐 ดูหน้าเว็บ</a><div class="userchip" id="aout" title="ออกจากระบบ"><div class="av">A</div><div class="t"><b>ผู้ดูแลระบบ</b><span>ออกจากระบบ</span></div></div></header>
       <nav class="side"><div class="grp">หลังบ้าน</div>${NAVA.map(([id, ic, l, n]) => `<a href="#/admin?p=${id}" class="${p === id ? 'on' : ''}"><span class="ic">${ic}</span><span class="lb">${l}</span>${n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav><main class="main" id="main"></main>
       <nav class="bottomnav admin6">${NAVA.map(([id, ic, l, n]) => `<a href="#/admin?p=${id}" class="${p === id ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('บันทึกการใช้งาน', 'การใช้งาน').replace('เนื้อหาเว็บไซต์', 'เว็บไซต์').replace('ตั้งค่าแอดมิน', 'ตั้งค่า')}${n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav></div>`;
     $('#aout').onclick = () => { sessionStorage.removeItem('ac711_admin_ok'); Admin.go('dash'); };
@@ -2953,7 +2955,7 @@ const App = {
     App.branch = App.user.all_branches ? (savedBr || 0) : App.user.branch_id;
     const items = NAV.map(n => n.g ? `<div class="grp">${esc(n.g)}</div>` : App.can(n.id) ? `<a href="#/${n.id}" data-p="${n.id}"><span class="ic">${n.ic}</span><span class="lb">${esc(n.l)}</span>${n.cnt ? `<span class="cnt" data-cnt="${n.cnt}" hidden></span>` : ''}</a>` : '').join('');
     const brOpts = App.user.all_branches ? `<select class="branch-pick" id="brpick"><option value="0">🏢 ทุกสาขา (ส่วนกลาง)</option>${App.branches.map(b => `<option value="${b.id}" ${b.id === App.branch ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>` : `<span class="pill amber" style="height:2.4rem;font-size:0.8667rem">📍 ${esc(App.user.branch?.name || '')}</span>`;
-    $('#root').innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><div class="mark">711</div><b>AC711</b></div><div class="grow"></div>${Site.trialChip()}${brOpts}${I18N.pick()}<button class="iconbtn" id="bell" title="แจ้งเตือน">🔔<span class="n" id="belln" hidden></span></button><div class="userchip" id="uchip"><div class="av">${esc(App.user.name.slice(0, 1))}</div><div class="t"><b>${esc(App.user.name)}</b><span>${esc(App.user.role_label)}</span></div></div></header>
+    $('#root').innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><div class="mark">${LOGO_SVG}</div><b>AC711</b></div><div class="grow"></div>${Site.trialChip()}${brOpts}${I18N.pick()}<button class="iconbtn" id="bell" title="แจ้งเตือน">🔔<span class="n" id="belln" hidden></span></button><div class="userchip" id="uchip"><div class="av">${esc(App.user.name.slice(0, 1))}</div><div class="t"><b>${esc(App.user.name)}</b><span>${esc(App.user.role_label)}</span></div></div></header>
       <nav class="side" id="side">${items}<div class="ver">AC711 v${APP_VERSION}</div></nav><main class="main" id="main"></main>
       <nav class="bottomnav" id="bnav">${MOBILE_NAV.filter(App.can).map(id => { const n = NAV.find(x => x.id === id); return `<a href="#/${id}" data-p="${id}"><span class="ic">${n.ic}</span>${esc(n.l.split(' ')[0])}${n.cnt ? `<span class="cnt" data-cnt="${n.cnt}" hidden></span>` : ''}</a>`; }).join('')}<a href="#menu" id="moreb"><span class="ic">☰</span>เมนู</a></nav>
       <div class="sheet" id="sheet"><div class="in"><div class="flex between mb"><b>เมนูทั้งหมด</b><button class="btn sm ghost" id="sheetx">ปิด</button></div><div class="grid">${NAV.filter(n => !n.g && App.can(n.id)).map(n => `<a href="#/${n.id}" data-p="${n.id}"><span class="ic">${n.ic}</span><span>${esc(n.l)}</span></a>`).join('')}</div><div class="mt"><button class="btn block" id="sheetout">ออกจากระบบ</button></div></div></div></div>`;
