@@ -38,6 +38,7 @@ const PW_PATHS = [/^\/staff$/, /^\/staff\/\d+$/, /^\/hr\/employees$/, /^\/hr\/em
 
 /* ---------- เว็บไซต์ / ไฟล์ ---------- */
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', setHeaders: res => { res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox"); res.setHeader('Content-Disposition', 'inline'); } }));
+app.use(express.static(path.join(__dirname, 'static'), { maxAge: '7d' })); // ไอคอนแอปบนมือถือ + manifest
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('/health', (req, res) => res.json({ ok: true, mail: mail.configured, ai: ai.ready(), time: new Date().toISOString() }));
 

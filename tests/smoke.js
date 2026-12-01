@@ -30,6 +30,8 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
   try {
     await start(); console.log('server up on', S);
     ok('health', (await api('GET', '/health')).d.ok);
+    { const mf = await api('GET', '/manifest.webmanifest'); ok('PWA manifest served', mf.status === 200 && mf.d.short_name === 'AC711' && mf.d.icons.length === 3);
+      const ic = await fetch(S + '/icons/apple-touch-icon.png'); ok('home-screen icon served', ic.status === 200 && ic.headers.get('content-type').startsWith('image/png') && (await ic.arrayBuffer()).byteLength > 10000); }
     ok('website content', typeof (await api('GET', '/api/platform/site')).d.brand === 'string' && (await api('GET', '/api/platform/site')).d.brand.length > 0);
     // demo
     const demo = await api('POST', '/api/ac711/auth/login', { username: 'owner', password: 'ac1234' }); ok('demo login owner/ac1234', demo.status === 200 && demo.d.user.role === 'owner');

@@ -94,5 +94,6 @@ ac711/
   src/cron.js          เตือนหมดอายุ, ลบผู้สมัครที่ไม่ยืนยัน
   src/ai.js            ผู้ช่วย AI ผ่าน Claude
   src/site-defaults.json  เนื้อหาเว็บไซต์เริ่มต้น (แก้ได้จาก Admin Console)
+  static/              ไฟล์คงที่ที่เสิร์ฟตรง: manifest.webmanifest + icons/ (ไอคอนเมื่อเพิ่มเว็บแอปไปหน้าจอหลักมือถือ)
   tests/smoke.js       ชุดทดสอบครบวงจร
 ```
