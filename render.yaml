@@ -43,6 +43,10 @@ services:
         sync: false
       - key: MAIL_FROM
         value: "AC711 <no-reply@ac711.com>"
+      - key: LINE_CHANNEL_ACCESS_TOKEN
+        sync: false           # ไม่บังคับ: LINE Developers → Messaging API channel → Channel access token (long-lived)
+      - key: LINE_CHANNEL_SECRET
+        sync: false           # ไม่บังคับ: Channel secret ของช่องเดียวกัน (ใช้ตรวจลายเซ็น webhook)
       - key: ANTHROPIC_API_KEY
         sync: false           # ไม่บังคับ: ใส่แล้วผู้ช่วย AI ใช้ Claude จริง
     disk:

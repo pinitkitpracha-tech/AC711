@@ -64,6 +64,7 @@ www.ac711.com, ac711.com {
 | `ADMIN_USER` / `ADMIN_PASSWORD` | บัญชี Admin Console ตอนสร้างฐานข้อมูลครั้งแรก (ต่อจากนั้นเปลี่ยนในหน้า ตั้งค่าแอดมิน) |
 | `ADMIN_RESET` | ตั้งเป็น `1` ร่วมกับ `ADMIN_PASSWORD` เพื่อบังคับรีเซ็ตรหัสผ่าน Admin Console ตอนเซิร์ฟเวอร์เริ่ม (ใช้เมื่อลืมรหัส) เข้าสู่ระบบได้แล้วให้ลบตัวแปรนี้ออก |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `MAIL_FROM` | ส่งอีเมลจริง (Gmail ใช้ App Password, หรือ Brevo/SES/Mailgun) ไม่ตั้ง = โหมดทดสอบ |
+| `LINE_CHANNEL_ACCESS_TOKEN` `LINE_CHANNEL_SECRET` | ไม่บังคับ: เชื่อม LINE Official Account (Messaging API) ให้ผู้สมัครรับรหัสผ่าน/ยืนยันตัวตน/รับแจ้งเตือนทาง LINE ตั้ง Webhook URL ใน LINE Developers เป็น `https://<โดเมน>/api/platform/line/webhook` แล้วใส่ LINE ID หรือลิงก์เพิ่มเพื่อนใน Admin Console → เนื้อหาเว็บไซต์ |
 | `ANTHROPIC_API_KEY` `AI_MODEL` | ผู้ช่วย AI ใช้ Claude จริง (ไม่ใส่ = คำตอบจำลอง) |
 | `SAVE_DELAY_MS` | หน่วงเวลาบันทึกข้อมูลร้านหลังการเขียน (ค่าเริ่มต้น 1500) |
 
@@ -92,6 +93,7 @@ ac711/
   src/platform.js      SQLite: ผู้ใช้บริการ ผู้ใช้ การชำระเงิน ใบกำกับภาษี บันทึกการใช้งาน เนื้อหาเว็บ แอดมิน ข้อมูลร้าน
   src/tenants.js       รันไทม์ข้อมูลร้านต่อผู้เช่า (โหลด/บันทึกอัตโนมัติ, SSE แจ้งเตือนเรียลไทม์)
   src/mail.js          เทมเพลตอีเมล + ส่งผ่าน SMTP หรือโหมดทดสอบ
+  src/line.js          LINE Messaging API: webhook ผูกบัญชีด้วยรหัส AC-XXXXXX, ส่งรหัสผ่าน, แจ้งเตือน
   src/cron.js          เตือนหมดอายุ, ลบผู้สมัครที่ไม่ยืนยัน
   src/ai.js            ผู้ช่วย AI ผ่าน Claude
   src/site-defaults.json  เนื้อหาเว็บไซต์เริ่มต้น (แก้ได้จาก Admin Console)

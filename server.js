@@ -9,6 +9,7 @@ const multer = require('multer');
 const platform = require('./src/platform');
 const tenants = require('./src/tenants');
 const mail = require('./src/mail');
+const line = require('./src/line');
 const cron = require('./src/cron');
 const ai = require('./src/ai');
 
@@ -21,7 +22,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true' ? 1 : (process.env.TRUST_PROXY && process.env.TRUST_PROXY !== '0' && process.env.TRUST_PROXY !== 'false' ? process.env.TRUST_PROXY : false)); // ตั้ง TRUST_PROXY=1 เฉพาะเมื่ออยู่หลัง reverse proxy/Render
 app.disable('x-powered-by');
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({ limit: '25mb', verify: (req, res, buf) => { if (req.path.endsWith('/line/webhook')) req.rawBody = buf; } }));
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); res.setHeader('X-Frame-Options', 'SAMEORIGIN'); if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http') return res.redirect(301, 'https://' + req.headers.host + req.url); next(); });
 
 /* ---------- helpers ---------- */
@@ -46,16 +47,24 @@ app.get('/health', (req, res) => res.json({ ok: true, mail: mail.configured, ai:
 
 /* ===================== API ฝั่งผู้ให้บริการ (/api/platform) ===================== */
 const P = express.Router();
-P.get('/site', (req, res) => { const c = platform.site(); res.json({ ...c, mail_configured: mail.configured, ai_ready: ai.ready() }); });
+const lineAddUrl = cfg => cfg.line_add_url || (cfg.line_oa_id ? 'https://line.me/R/ti/p/' + encodeURIComponent(String(cfg.line_oa_id).startsWith('@') ? cfg.line_oa_id : '@' + cfg.line_oa_id) : '');
+const lineOffer = cfg => line.configured && !!lineAddUrl(cfg);
+P.get('/site', (req, res) => { const c = platform.site(); res.json({ ...c, mail_configured: mail.configured, ai_ready: ai.ready(), line_configured: line.configured }); });
 
 P.post('/signup', limiter(10, 10 * 60e3), async (req, res) => {
   const f = req.body.form || {}; const consent = req.body.consent || {}; const cfg = platform.site();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(f.email || ''))) return bad(res, 400, 'รูปแบบอีเมลไม่ถูกต้อง');
   if (!f.company || !f.name) return bad(res, 400, 'กรอกชื่อร้านและชื่อผู้สมัคร');
   if (!consent.terms) return bad(res, 400, 'ต้องยอมรับประกาศความเป็นส่วนตัวและข้อกำหนดการใช้บริการก่อน');
-  try { const prev = platform.userByEmail(String(f.email).trim().toLowerCase()); if (prev) tenants.evict(prev.tenant_id); const r = platform.signup(f, { ...consent, ip: ip(req), ua: ua(req) }); const url = `${BASE_URL}/#/verify?t=${r.verify_token}`; const m = await mail.send(cfg, 'verify', r.email, { name: f.name, company: f.company, email: r.email, password: r.password, code: r.code, url });
-    platform.logUsage({ tenant_id: r.tenant_id, tenant: f.company, email: r.email, user: f.name, type: 'signup', detail: f.company, ua: ua(req) });
-    res.json({ ok: true, email: r.email, sent: m.sent, mail_preview: m.preview || null }); } catch (e) { bad(res, e.status || 500, e.message); }
+  try { const prev = platform.userByEmail(String(f.email).trim().toLowerCase()); if (prev) tenants.evict(prev.tenant_id);
+    const mode = cfg.signup_mode === 'approve' ? 'approve' : 'email'; const offer = lineOffer(cfg);
+    const r = platform.signup(f, { ...consent, ip: ip(req), ua: ua(req) }, { mode, line_code: offer ? line.genCode() : null });
+    const lineInfo = offer ? { code: r.line_code, add_url: lineAddUrl(cfg), oa_id: cfg.line_oa_id || '' } : null;
+    let m = { sent: false };
+    if (mode === 'email') { const url = `${BASE_URL}/#/verify?t=${r.verify_token}`; m = await mail.send(cfg, 'verify', r.email, { name: f.name, company: f.company, email: r.email, password: r.password, code: r.code, url }); }
+    else if (mail.configured) { try { m = await mail.send(cfg, 'received', r.email, { name: f.name, company: f.company, email: r.email, password: r.password, code: r.code, line_url: lineInfo?.add_url || '', line_code: r.line_code || '' }); } catch (e) { console.error('mail received failed', e.message); } }
+    platform.logUsage({ tenant_id: r.tenant_id, tenant: f.company, email: r.email, user: f.name, type: 'signup', detail: f.company + (mode === 'approve' ? ' (รออนุมัติ)' : ''), ua: ua(req) });
+    res.json({ ok: true, mode, email: r.email, company: f.company, name: f.name, code: r.code, sent: m.sent, mail_preview: m.preview || null, line: lineInfo, credentials: mode === 'approve' ? { email: r.email, password: r.password, code: r.code } : null }); } catch (e) { bad(res, e.status || 500, e.message); }
 });
 P.post('/verify', (req, res) => { const cfg = platform.site(); const u = platform.verifyEmail(String(req.body.t || ''), cfg); if (!u) return bad(res, 400, 'ลิงก์ยืนยันไม่ถูกต้องหรือถูกใช้ไปแล้ว'); tenants.refreshRow(u.tenant_id); tenants.get(u.tenant_id); platform.logUsage({ tenant_id: u.tenant_id, tenant: u.tenant.company, email: u.email, user: u.name, type: 'verify', detail: u.tenant.company, ua: ua(req) }); res.json({ ok: true, email: u.email, code: u.tenant.code }); });
 P.post('/forgot', limiter(10, 10 * 60e3), async (req, res) => { const cfg = platform.site(); const u = platform.userByEmail(req.body.email); if (!u || !platform.tenant(u.tenant_id)?.verified) return res.json({ ok: true, sent: true }); const t = platform.token(); platform.db.prepare('UPDATE users SET reset_token = ?, reset_at = ? WHERE id = ?').run(t, Date.now(), u.id); const m = await mail.send(cfg, 'reset', u.email, { name: u.name, email: u.email, url: `${BASE_URL}/#/reset?t=${t}` }); res.json({ ok: true, sent: m.sent, mail_preview: m.preview || null }); });
@@ -75,25 +84,50 @@ P.get('/admin/storage', adminOnly, (req, res) => { const dir = path.resolve(plat
 P.get('/admin/stats', adminOnly, (req, res) => { const list = platform.listTenants().filter(t => t.persist !== 0); const st = list.map(t => t.status[0]); const cnt = k => st.filter(x => x === k).length; const pays = platform.listPayments('all'); const since = new Date(Date.now() - 7 * 864e5).toISOString(); const u7 = platform.db.prepare('SELECT COUNT(DISTINCT tenant_id) n, COUNT(*) e FROM usage WHERE ts > ? AND tenant_id != \'\'').get(since); res.json({ total: list.length, pending: cnt('pending'), trial: cnt('trial'), annual: cnt('annual'), expired: cnt('expired'), locked: cnt('locked'), pay_pending: pays.filter(p => p.status === 'pending').length, pay_approved: pays.filter(p => p.status === 'approved').length, revenue: pays.filter(p => p.status === 'approved').reduce((s, p) => s + p.amount, 0), active7: u7.n, events7: u7.e, usage_total: platform.db.prepare('SELECT COUNT(*) n FROM usage').get().n, soon: list.filter(t => t.verified && !t.locked && platform.daysLeft(t) >= 0 && platform.daysLeft(t) <= 7).sort((a, b) => platform.daysLeft(a) - platform.daysLeft(b)).slice(0, 10), recent: list.slice(0, 8), mail: mail.configured, ai: ai.ready() }); });
 P.get('/admin/tenants', adminOnly, (req, res) => res.json(platform.listTenants().filter(t => t.persist !== 0)));
 P.get('/admin/tenants/:id', adminOnly, (req, res) => { const t = platform.listTenants().find(x => x.id === req.params.id); if (!t) return bad(res, 404, 'ไม่พบ'); res.json({ ...t, payments: platform.db.prepare('SELECT * FROM payments WHERE tenant_id = ? ORDER BY created_at DESC').all(t.id).map(({ slip, ...p }) => p), usage_last: platform.db.prepare('SELECT ts FROM usage WHERE tenant_id = ? ORDER BY ts DESC LIMIT 1').get(t.id)?.ts || null, top_pages: platform.db.prepare("SELECT detail, COUNT(*) n FROM usage WHERE tenant_id = ? AND type = 'page' GROUP BY detail ORDER BY n DESC LIMIT 5").all(t.id), invoices: platform.db.prepare('SELECT no, issued_at, total FROM invoices WHERE tenant_id = ? ORDER BY issued_at DESC').all(t.id) }); });
+/* ตั้งรหัสผ่านใหม่ให้เจ้าของร้าน (ตาราง users + พนักงานในข้อมูลร้าน) */
+function setOwnerPassword(t) { const pw = platform.genPassword(); const h = platform.hash(pw); const u = platform.userByEmail(t.owner_email); if (u) platform.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(h, u.id); const rt = tenants.get(t.id); if (rt) { const s = rt.api.DB.staff.find(x => x.username === t.owner_email); if (s) { s.password = h; rt.save(true); } } return pw; }
+const notifyLine = async (u, text) => { if (!u?.line_user_id || !line.configured) return false; try { await line.push(u.line_user_id, text); return true; } catch (e) { console.error('LINE push failed', e.message); return false; } };
 P.post('/admin/tenants/:id/:action', adminOnly, async (req, res) => { const t = platform.tenant(req.params.id); if (!t || t.persist === 0) return bad(res, 404, 'ไม่พบ'); const a = req.params.action; const u = platform.userByEmail(t.owner_email); const cfg = platform.site(); let out = { ok: true };
-  if (a === 'reset-password') { const pw = platform.genPassword(); const h = platform.hash(pw); if (u) platform.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(h, u.id); const rt = tenants.get(t.id); if (rt) { const s = rt.api.DB.staff.find(x => x.username === t.owner_email); if (s) { s.password = h; rt.save(true); } } out.password = pw; try { const m = await mail.send(cfg, 'newpass', t.owner_email, { name: u?.name || '', company: t.company, email: t.owner_email, password: pw, code: t.code, url: BASE_URL + '/#/login?u=' + encodeURIComponent(t.owner_email) }); out.sent = !!m.sent; } catch (e) { out.sent = false; } }
+  if (a === 'reset-password') { const pw = setOwnerPassword(t); out.password = pw; const d = { name: u?.name || '', company: t.company, email: t.owner_email, password: pw, code: t.code, url: BASE_URL + '/#/login?u=' + encodeURIComponent(t.owner_email) }; try { const m = await mail.send(cfg, 'newpass', t.owner_email, d); out.sent = !!m.sent; } catch (e) { out.sent = false; } out.line_sent = await notifyLine(u, line.msg.newpass(cfg, d)); }
+  else if (a === 'approve') { const nt = platform.approveTenant(t.id, cfg); if (!nt) return bad(res, 404, 'ไม่พบ'); const d = { name: u?.name || '', company: t.company, email: t.owner_email, code: t.code, until: platform.expiryOf(nt) || '', url: BASE_URL + '/#/login?u=' + encodeURIComponent(t.owner_email) }; out.until = d.until; out.line_sent = await notifyLine(u, line.msg.approved(cfg, d)); try { const m = await mail.send(cfg, 'activated', t.owner_email, d); out.sent = !!m.sent; } catch (e) { out.sent = false; } }
   else if (a === 'extend') { const base = platform.expiryOf(t) && platform.expiryOf(t) > platform.today() ? platform.expiryOf(t) : platform.today(); const d = platform.addDays(base, +req.body.days || 7); platform.updateTenant(t.id, t.plan === 'annual' ? { paid_until: d } : { trial_end: d, locked: 0 }); out.until = d; }
   else if (a === 'lock') platform.updateTenant(t.id, { locked: 1 });
   else if (a === 'unlock') platform.updateTenant(t.id, { locked: 0 });
-  else if (a === 'activate') { out = { ok: true, ...platform.activateAnnual(t.id) }; }
+  else if (a === 'activate') { out = { ok: true, ...platform.activateAnnual(t.id) }; out.line_sent = await notifyLine(u, line.msg.annual(cfg, { company: t.company, until: out.until, url: BASE_URL + '/#/login' })); }
   else if (a === 'delete') { tenants.evict(t.id); platform.deleteTenant(t.id); }
   else return bad(res, 400, 'ไม่รู้จักคำสั่ง');
   tenants.refreshRow(t.id); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_' + a.replace('-', '_'), detail: `${t.company} (${t.owner_email})`, ua: ua(req) }); res.json(out); });
 P.get('/admin/payments', adminOnly, (req, res) => res.json(platform.listPayments(req.query.f || 'pending')));
-P.post('/admin/payments/:id/approve', adminOnly, async (req, res) => { const p = platform.payment(req.params.id); if (!p || p.status !== 'pending') return bad(res, 404, 'ไม่พบรายการรอตรวจ'); const r = platform.approvePayment(p.id); tenants.refreshRow(p.tenant_id); const t = platform.tenant(p.tenant_id); const u = platform.userByEmail(p.email); try { await mail.send(platform.site(), 'approved', p.email, { name: u?.name || p.name, company: p.company, until: r.until, invoice_no: r.invoice_no, url: `${BASE_URL}/#/login` }); } catch (e) { console.error('mail approved failed', e.message); } platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_activate', detail: `${p.company} → ${r.until} (${r.invoice_no})`, ua: ua(req) }); res.json({ ok: true, ...r, company: t?.company }); });
-P.post('/admin/payments/:id/reject', adminOnly, async (req, res) => { const p = platform.payment(req.params.id); if (!p || p.status !== 'pending') return bad(res, 404, 'ไม่พบรายการรอตรวจ'); platform.rejectPayment(p.id, req.body.note); try { await mail.send(platform.site(), 'rejected', p.email, { name: p.name, company: p.company, amount: p.amount, note: req.body.note }); } catch (e) { console.error('mail rejected failed', e.message); } platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_reject_payment', detail: p.company, ua: ua(req) }); res.json({ ok: true }); });
+P.post('/admin/payments/:id/approve', adminOnly, async (req, res) => { const p = platform.payment(req.params.id); if (!p || p.status !== 'pending') return bad(res, 404, 'ไม่พบรายการรอตรวจ'); const r = platform.approvePayment(p.id); tenants.refreshRow(p.tenant_id); const t = platform.tenant(p.tenant_id); const u = platform.userByEmail(p.email); try { await mail.send(platform.site(), 'approved', p.email, { name: u?.name || p.name, company: p.company, until: r.until, invoice_no: r.invoice_no, url: `${BASE_URL}/#/login` }); } catch (e) { console.error('mail approved failed', e.message); } await notifyLine(u, line.msg.annual(platform.site(), { company: p.company, until: r.until, invoice_no: r.invoice_no, url: `${BASE_URL}/#/login` })); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_activate', detail: `${p.company} → ${r.until} (${r.invoice_no})`, ua: ua(req) }); res.json({ ok: true, ...r, company: t?.company }); });
+P.post('/admin/payments/:id/reject', adminOnly, async (req, res) => { const p = platform.payment(req.params.id); if (!p || p.status !== 'pending') return bad(res, 404, 'ไม่พบรายการรอตรวจ'); platform.rejectPayment(p.id, req.body.note); try { await mail.send(platform.site(), 'rejected', p.email, { name: p.name, company: p.company, amount: p.amount, note: req.body.note }); } catch (e) { console.error('mail rejected failed', e.message); } await notifyLine(platform.userByEmail(p.email), line.msg.rejected(platform.site(), { company: p.company, amount: p.amount, note: req.body.note })); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_reject_payment', detail: p.company, ua: ua(req) }); res.json({ ok: true }); });
 P.get('/admin/usage', adminOnly, (req, res) => res.json(platform.listUsage({ tenant_id: req.query.tenant_id || '', type: req.query.type || '', days: +req.query.days || 30, limit: Math.min(+req.query.limit || 5000, 20000) })));
 P.delete('/admin/usage', adminOnly, (req, res) => { platform.clearUsage(); res.json({ ok: true }); });
 P.get('/admin/site', adminOnly, (req, res) => res.json(platform.site()));
-P.put('/admin/site', adminOnly, (req, res) => { const o = { ...platform.site(), ...(req.body || {}) }; delete o.mail_configured; delete o.ai_ready; platform.saveSite(o); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_site_update', detail: 'เนื้อหาเว็บไซต์', ua: ua(req) }); res.json({ ...platform.site(), mail_configured: mail.configured, ai_ready: ai.ready() }); });
+P.put('/admin/site', adminOnly, (req, res) => { const o = { ...platform.site(), ...(req.body || {}) }; delete o.mail_configured; delete o.ai_ready; delete o.line_configured; platform.saveSite(o); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_site_update', detail: 'เนื้อหาเว็บไซต์', ua: ua(req) }); res.json({ ...platform.site(), mail_configured: mail.configured, ai_ready: ai.ready() }); });
 P.delete('/admin/site', adminOnly, (req, res) => { platform.saveSite({}); res.json({ ok: true }); });
 P.put('/admin/password', adminOnly, (req, res) => { const pw = String(req.body.password || ''); if (pw.length < 8) return bad(res, 400, 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'); platform.setAdmin(String(req.body.user || 'admin').trim(), pw); res.json({ ok: true }); });
 P.get('/admin/export', adminOnly, (req, res) => res.json({ tenants: platform.listTenants(), payments: platform.listPayments('all').map(({ slip, ...p }) => p), exported_at: platform.nowIso() }));
+/* LINE webhook: ผู้สมัครพิมพ์รหัส AC-XXXXXX ในแชต → ผูกบัญชี ออกรหัสผ่านใหม่ ตอบกลับทันที */
+P.post('/line/webhook', async (req, res) => {
+  if (!line.configured) return bad(res, 404, 'LINE ไม่ได้ตั้งค่า');
+  if (!line.verifySignature(req.get('x-line-signature'), req.rawBody)) return bad(res, 401, 'ลายเซ็นไม่ถูกต้อง');
+  res.json({ ok: true }); const cfg = platform.site();
+  for (const ev of (req.body && req.body.events) || []) {
+    try {
+      const lid = ev.source?.userId || '';
+      if (ev.type === 'follow') { await line.reply(ev.replyToken, line.msg.welcome(cfg)); continue; }
+      if (ev.type !== 'message' || ev.message?.type !== 'text') continue;
+      const code = line.findCode(ev.message.text); const u = code ? platform.userByLineCode(code) : null;
+      if (!u) { const known = platform.userByLineId(lid); await line.reply(ev.replyToken, known ? `บัญชี ${known.email} ผูกกับ LINE นี้แล้วค่ะ หากต้องการความช่วยเหลือติดต่อ ${cfg.sales_email}` : line.msg.unknown(cfg)); continue; }
+      const t = platform.tenant(u.tenant_id); if (!t) continue;
+      platform.linkLine(u.id, lid); const st = platform.statusOf(t)[0];
+      if (st === 'pending') { platform.approveTenant(t.id, cfg); tenants.refreshRow(t.id); } /* ยืนยันผ่าน LINE แทนอีเมล → เริ่มทดลองใช้ */
+      const pw = setOwnerPassword(t); const nt = platform.tenant(t.id);
+      await line.reply(ev.replyToken, line.msg.linked(cfg, { company: t.company, code: t.code, email: t.owner_email, password: pw, pending: platform.statusOf(nt)[0] === 'approve', url: BASE_URL + '/#/login?u=' + encodeURIComponent(t.owner_email) }));
+      platform.logUsage({ tenant_id: t.id, tenant: t.company, email: t.owner_email, user: u.name, type: 'line_link', detail: st === 'pending' ? 'ยืนยันตัวตนผ่าน LINE และเริ่มทดลองใช้' : 'ผูกบัญชี LINE', ua: 'LINE' });
+    } catch (e) { console.error('LINE webhook event failed', e.message); }
+  }
+});
 app.use('/api/platform', P);
 
 /* ===================== API ของร้าน (/api/ac711) ===================== */
@@ -111,7 +145,7 @@ T.post('/auth/login', limiter(12, 5 * 60e3), (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase(), password = String(req.body.password || ''); if (!username || !password) return bad(res, 400, 'กรอกชื่อผู้ใช้และรหัสผ่าน');
   const cands = findLoginTenant(username, req.body.tenant); if (!cands.length) return bad(res, 401, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   if (cands.length > 1) return bad(res, 409, 'ชื่อผู้ใช้นี้มีในหลายร้าน กรุณาระบุรหัสร้าน', { need_tenant: true });
-  const t = cands[0]; if (!t.verified && t.persist !== 0) return bad(res, 403, 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล กรุณากดยืนยันจากอีเมลที่ระบบส่งให้', { unverified: true });
+  const t = cands[0]; if (!t.verified && t.persist !== 0) { if (platform.statusOf(t)[0] === 'approve') return bad(res, 403, 'บัญชีนี้อยู่ระหว่างรอผู้ให้บริการตรวจสอบและอนุมัติ เมื่อเปิดใช้งานแล้วระบบจะแจ้งทาง LINE หรืออีเมล', { pending_approval: true }); return bad(res, 403, 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล กรุณากดยืนยันจากอีเมลที่ระบบส่งให้', { unverified: true }); }
   const rt = tenants.get(t.id); if (!rt) return bad(res, 401, 'ไม่พบข้อมูลร้าน');
   const u = rt.api.DB.staff.find(s => s.username === username && s.active); if (!u || !platform.verify(password, u.password)) { logTenantUsage(rt, { username, name: username }, 'login_failed', username, req); return bad(res, 401, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'); }
   const why = platform.lockReason(t); const plan = platform.planOf(t);
@@ -150,7 +184,7 @@ app.use((err, req, res, next) => { if (res.headersSent) return next(err); const 
 
 /* ---------- start ---------- */
 platform.ensureAdmin(); tenants.ensureDemo();
-const server = app.listen(PORT, () => { console.log(`AC711 Cloud: ${BASE_URL} · mail: ${mail.configured ? 'SMTP' : 'preview'} · AI: ${ai.ready() ? ai.MODEL : 'จำลอง'} · data: ${platform.DATA_DIR}`); cron.start(BASE_URL); });
+const server = app.listen(PORT, () => { console.log(`AC711 Cloud: ${BASE_URL} · mail: ${mail.configured ? 'SMTP' : 'preview'} · LINE: ${line.configured ? 'on' : 'off'} · AI: ${ai.ready() ? ai.MODEL : 'จำลอง'} · data: ${platform.DATA_DIR}`); cron.start(BASE_URL); });
 const shutdown = () => { console.log('saving tenants…'); tenants.saveAll(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000); };
 process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 module.exports = app;

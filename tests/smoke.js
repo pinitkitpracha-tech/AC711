@@ -12,7 +12,13 @@ const path = require('path');
 const PORT = 3900 + Math.floor(Math.random() * 100);
 const S = `http://127.0.0.1:${PORT}`;
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ac711-test-'));
-const ENV = { ...process.env, PORT: String(PORT), DATA_DIR, JWT_SECRET: 'smoke-test-secret', ADMIN_PASSWORD: 'admin711', BASE_URL: S, SAVE_DELAY_MS: '100' };
+const http = require('http');
+const crypto = require('crypto');
+/* LINE stub: จำลอง api.line.me เก็บข้อความ reply/push ที่เซิร์ฟเวอร์ส่งออก */
+const LINE_PORT = PORT + 100; const LINE_SECRET = 'smoke-line-secret'; const lineOut = [];
+const lineStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { lineOut.push({ path: req.url, auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); }); });
+const lineSign = body => crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
+const ENV = { ...process.env, PORT: String(PORT), DATA_DIR, JWT_SECRET: 'smoke-test-secret', ADMIN_PASSWORD: 'admin711', BASE_URL: S, SAVE_DELAY_MS: '100', LINE_CHANNEL_ACCESS_TOKEN: 'smoke-line-token', LINE_CHANNEL_SECRET: LINE_SECRET, LINE_API_BASE: `http://127.0.0.1:${LINE_PORT}` };
 let proc = null; let passed = 0;
 
 const start = (extraEnv = {}) => new Promise((res, rej) => {
@@ -28,7 +34,7 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
 
 (async () => {
   try {
-    await start(); console.log('server up on', S);
+    await new Promise(r => lineStub.listen(LINE_PORT, '127.0.0.1', r)); await start(); console.log('server up on', S);
     ok('health', (await api('GET', '/health')).d.ok);
     { const mf = await api('GET', '/manifest.webmanifest'); ok('PWA manifest served', mf.status === 200 && mf.d.short_name === 'AC711' && mf.d.icons.length === 3);
       const xl = await fetch(S + '/vendor/xlsx.js'); ok('SheetJS served for Excel import', xl.status === 200 && (await xl.text()).includes('XLSX'));
@@ -159,9 +165,47 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       const t3 = (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em); ok('unverified sign-up listed as pending', t3 && t3.status[0] === 'pending');
       ok('admin activates annual before email verification', (await api('POST', `/api/platform/admin/tenants/${t3.id}/activate`, {}, at)).status === 200);
       const vt3 = su3.d.mail_preview.data.url.split('t=')[1]; ok('verify after activation keeps annual plan', (await api('POST', '/api/platform/verify', { t: vt3 })).status === 200 && (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em).status[0] === 'annual'); }
+    // ---------- โหมดแอดมินอนุมัติก่อนเข้าใช้ + ผูก LINE ----------
+    { ok('site exposes line_configured', (await api('GET', '/api/platform/site')).d.line_configured === true);
+      ok('admin sets signup_mode=approve + LINE OA', (await api('PUT', '/api/platform/admin/site', { signup_mode: 'approve', line_oa_id: '@ac711test' }, at)).status === 200 && (await api('GET', '/api/platform/site')).d.signup_mode === 'approve');
+      const em = 'approve-me' + Date.now() + '@example.com';
+      const su = await api('POST', '/api/platform/signup', { form: { email: em, name: 'ผู้รออนุมัติ', company: 'ร้านรออนุมัติ', phone: '0899999999', province: 'x', branches: 1 }, consent: { terms: true } });
+      ok('approve-mode signup returns credentials on screen + LINE code, no mail preview', su.status === 200 && su.d.mode === 'approve' && su.d.credentials?.password && /^AC-[A-Z2-9]{6}$/.test(su.d.line?.code || '') && su.d.line.add_url.includes('line.me') && !su.d.mail_preview, JSON.stringify(su.d).slice(0, 200));
+      const lg = await api('POST', '/api/ac711/auth/login', { username: em, password: su.d.credentials.password });
+      ok('login blocked while awaiting approval (403 pending_approval)', lg.status === 403 && lg.d.pending_approval === true, JSON.stringify(lg.d));
+      const row = () => api('GET', '/api/platform/admin/tenants', null, at).then(r => r.d.find(x => x.owner_email === em));
+      ok('admin list shows status approve', (await row()).status[0] === 'approve' && (await row()).approval === 'pending');
+      ok('admin stats count pending approvals', (await api('GET', '/api/platform/admin/stats', null, at)).d.total >= 1);
+      // LINE webhook: ลายเซ็นผิด → 401, ถูก → ผูกบัญชี + ตอบรหัสผ่าน
+      const evBody = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt-1', source: { type: 'user', userId: 'Uline123' }, message: { type: 'text', text: 'รหัส ' + su.d.line.code.toLowerCase() } }] });
+      const bad1 = await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': 'nope' }, body: evBody }); ok('LINE webhook rejects bad signature', bad1.status === 401);
+      const okw = await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(evBody) }, body: evBody }); ok('LINE webhook accepts signed request', okw.status === 200);
+      await new Promise(r => setTimeout(r, 400));
+      const rp = lineOut.find(x => x.path === '/v2/bot/message/reply' && x.body.replyToken === 'rt-1');
+      ok('LINE reply contains new password + pending notice', !!rp && rp.auth === 'Bearer smoke-line-token' && /รหัสผ่านใหม่: \S+/.test(rp.body.messages[0].text) && /รอผู้ให้บริการ/.test(rp.body.messages[0].text), rp && rp.body.messages[0].text.slice(0, 120));
+      const linePw = rp.body.messages[0].text.match(/รหัสผ่านใหม่: (\S+)/)[1];
+      ok('tenant row shows LINE linked', !!(await row()).user.line_user_id);
+      ok('still blocked before approval even with LINE password', (await api('POST', '/api/ac711/auth/login', { username: em, password: linePw })).status === 403);
+      const t = await row(); const apr = await api('POST', `/api/platform/admin/tenants/${t.id}/approve`, {}, at);
+      ok('admin approve → trial opened + LINE push', apr.status === 200 && apr.d.until && apr.d.line_sent === true, JSON.stringify(apr.d));
+      const push = lineOut.find(x => x.path === '/v2/bot/message/push' && x.body.to === 'Uline123'); ok('LINE push says activated', !!push && /เปิดใช้งาน/.test(push.body.messages[0].text));
+      ok('status trial after approval', (await row()).status[0] === 'trial');
+      const lg2 = await api('POST', '/api/ac711/auth/login', { username: em, password: linePw }); ok('login works with LINE-delivered password after approval', lg2.status === 200 && lg2.d.user.role === 'owner', JSON.stringify(lg2.d).slice(0, 120));
+      // ยืนยันผ่าน LINE แทนอีเมล (โหมด email)
+      ok('admin restores signup_mode=email', (await api('PUT', '/api/platform/admin/site', { signup_mode: 'email' }, at)).status === 200);
+      const em2 = 'line-verify' + Date.now() + '@example.com'; const su2 = await api('POST', '/api/platform/signup', { form: { email: em2, name: 'ล', company: 'ร้านยืนยันทางไลน์', phone: '0811111111', province: 'x', branches: 1 }, consent: { terms: true } });
+      ok('email-mode signup still offers LINE code', su2.status === 200 && su2.d.mode === 'email' && su2.d.mail_preview && /^AC-/.test(su2.d.line?.code || ''));
+      const ev2 = JSON.stringify({ events: [{ type: 'follow', replyToken: 'rt-f', source: { userId: 'Uline999' } }, { type: 'message', replyToken: 'rt-2', source: { userId: 'Uline999' }, message: { type: 'text', text: su2.d.line.code } }] });
+      await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(ev2) }, body: ev2 }); await new Promise(r => setTimeout(r, 400));
+      const rp2 = lineOut.find(x => x.body.replyToken === 'rt-2'); const pw2 = rp2 && (rp2.body.messages[0].text.match(/รหัสผ่านใหม่: (\S+)/) || [])[1];
+      ok('follow event gets welcome reply', lineOut.some(x => x.body.replyToken === 'rt-f' && /AC-XXXXXX/.test(x.body.messages[0].text)));
+      ok('LINE code verifies the account instead of email → login OK', !!pw2 && (await api('POST', '/api/ac711/auth/login', { username: em2, password: pw2 })).status === 200);
+      const t2 = (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em2); ok('LINE-verified tenant is on trial', t2.status[0] === 'trial' && t2.user.line_user_id === 'Uline999');
+      ok('unknown code gets a help reply', await (async () => { const ev3 = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt-3', source: { userId: 'Unew' }, message: { type: 'text', text: 'hello' } }] }); await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(ev3) }, body: ev3 }); await new Promise(r => setTimeout(r, 300)); return lineOut.some(x => x.body.replyToken === 'rt-3' && /ไม่พบรหัส/.test(x.body.messages[0].text)); }));
+    }
     ok('SPA fallback serves index', (await fetch(S + '/some/deep/link')).status === 200);
     ok('unknown api → 404 json', (await api('GET', '/api/nothing')).status === 404);
     console.log(`\n✅ ผ่านทั้งหมด ${passed} ข้อ`);
   } catch (e) { console.error('\n❌ FAILED after', passed, 'checks:', e.message); process.exitCode = 1; }
-  finally { await stop(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); }
+  finally { await stop(); lineStub.close(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); }
 })();
