@@ -17,7 +17,7 @@ function broadcast(tid, ev, data) { const set = sseClients.get(tid); if (!set) r
 class TenantRuntime {
   constructor(row) {
     this.id = row.id; this.row = row; this.persist = row.persist !== 0; this.dirty = false; this.timer = null; this.saving = false;
-    this.api = createTenantApi({ PAGE_TABS, dd, setTimeout: (fn) => setTimeout(fn, 0) });
+    this.api = createTenantApi({ PAGE_TABS, dd, setTimeout: (fn) => setTimeout(fn, 0), maxUsers: () => platform.maxUsersOf(this.row) });
     this.api.setEmitHook((ev, data) => broadcast(this.id, ev, data));
     const saved = this.persist ? platform.loadTenantData(this.id) : null;
     if (saved) { const data = JSON.parse(saved); Object.keys(data).forEach(k => { this.api.DB[k] = data[k]; }); }

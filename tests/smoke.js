@@ -203,6 +203,25 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       const t2 = (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em2); ok('LINE-verified tenant is on trial', t2.status[0] === 'trial' && t2.user.line_user_id === 'Uline999');
       ok('unknown code gets a help reply', await (async () => { const ev3 = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt-3', source: { userId: 'Unew' }, message: { type: 'text', text: 'hello' } }] }); await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(ev3) }, body: ev3 }); await new Promise(r => setTimeout(r, 300)); return lineOut.some(x => x.body.replyToken === 'rt-3' && /ไม่พบรหัส/.test(x.body.messages[0].text)); }));
     }
+    // ---------- จำกัดจำนวนผู้ใช้ต่อร้าน (ค่าเริ่มต้น 10) ----------
+    { const em = 'limit' + Date.now() + '@example.com'; const su = await api('POST', '/api/platform/signup', { form: { email: em, name: 'ล', company: 'ร้านทดสอบลิมิต', phone: '0811111111', province: 'x', branches: 1 }, consent: { terms: true } });
+      await api('POST', '/api/platform/verify', { t: su.d.mail_preview.data.url.split('t=')[1] }); const tk = (await api('POST', '/api/ac711/auth/login', { username: em, password: su.d.mail_preview.data.password })).d.token;
+      const lim0 = (await api('GET', '/api/ac711/staff/limit', null, tk)).d; ok('staff limit endpoint: default 10, owner counts as 1', lim0.max_users === 10 && lim0.used === 1, JSON.stringify(lim0));
+      ok('plan carries max_users', (await api('GET', '/api/ac711/auth/me', null, tk)).d.user.plan.max_users === 10);
+      let made = 0; for (let i = 1; i <= 9; i++) { const r = await api('POST', '/api/ac711/staff', { username: 'user' + i, password: 'pass1234', name: 'ผู้ใช้ ' + i, role: 'cashier', branch_id: 1 }, tk); if (r.status === 200) made++; }
+      ok('can add staff up to 10 users in total', made === 9 && (await api('GET', '/api/ac711/staff/limit', null, tk)).d.used === 10);
+      const over = await api('POST', '/api/ac711/staff', { username: 'user10', password: 'pass1234', name: 'เกิน', role: 'cashier', branch_id: 1 }, tk); ok('11th user rejected with 403 + message', over.status === 403 && /สูงสุด 10/.test(over.d.error || over.d.message || JSON.stringify(over.d)), JSON.stringify(over.d));
+      const staff = (await api('GET', '/api/ac711/staff', null, tk)).d; const u9 = staff.find(x => x.username === 'user9');
+      ok('deactivate frees a seat', (await api('PUT', `/api/ac711/staff/${u9.id}`, { active: 0 }, tk)).status === 200 && (await api('POST', '/api/ac711/staff', { username: 'user10', password: 'pass1234', name: 'แทน', role: 'cashier', branch_id: 1 }, tk)).status === 200);
+      ok('reactivating when full is rejected', (await api('PUT', `/api/ac711/staff/${u9.id}`, { active: 1 }, tk)).status === 403);
+      const t = (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em); const det = await api('GET', '/api/platform/admin/tenants/' + t.id, null, at);
+      ok('admin detail shows users_used/max_users', det.d.users_used === 10 && det.d.max_users === 10 && det.d.max_users_custom === null, JSON.stringify([det.d.users_used, det.d.max_users]));
+      const mu = await api('POST', `/api/platform/admin/tenants/${t.id}/max-users`, { n: 12 }, at); ok('admin raises limit to 12 for this shop', mu.status === 200 && mu.d.max_users === 12);
+      ok('reactivation works after raising the limit', (await api('PUT', `/api/ac711/staff/${u9.id}`, { active: 1 }, tk)).status === 200 && (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 12);
+      ok('admin site default max_users saved', (await api('PUT', '/api/platform/admin/site', { max_users: 15 }, at)).status === 200 && (await api('GET', '/api/platform/site')).d.max_users === 15);
+      ok('shop-specific limit overrides the new default', (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 12);
+      ok('reset shop limit → follows default', (await api('POST', `/api/platform/admin/tenants/${t.id}/max-users`, { n: 0 }, at)).d.max_users === 15 && (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 15);
+      await api('PUT', '/api/platform/admin/site', { max_users: 10 }, at); }
     ok('SPA fallback serves index', (await fetch(S + '/some/deep/link')).status === 200);
     ok('unknown api → 404 json', (await api('GET', '/api/nothing')).status === 404);
     console.log(`\n✅ ผ่านทั้งหมด ${passed} ข้อ`);
