@@ -15,11 +15,12 @@
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.80.0",
     "bcryptjs": "^3.0.3",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.2.0",
     "nodemailer": "^7.0.5",
-    "@anthropic-ai/sdk": "^0.80.0"
+    "xlsx": "^0.18.5"
   }
 }
