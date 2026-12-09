@@ -18,7 +18,7 @@ const crypto = require('crypto');
 const LINE_PORT = PORT + 100; const LINE_SECRET = 'smoke-line-secret'; const lineOut = [];
 let stubWebhook = { endpoint: '', active: false };
 const lineStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { const body = JSON.parse(b || '{}'); lineOut.push({ method: req.method, path: req.url, auth: req.headers.authorization, body }); let out = {}; if (req.url.startsWith('/v2/bot/profile/')) out = { displayName: 'แอดมินทดสอบ', userId: req.url.split('/').pop() }; else if (req.url === '/v2/bot/info') out = { userId: 'Ubot', basicId: '@ac711test', displayName: 'AC711 Test Bot' }; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'GET') out = stubWebhook; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'PUT') stubWebhook = { endpoint: body.endpoint, active: true }; else if (req.url === '/v2/bot/channel/webhook/test') out = { success: true, timestamp: new Date().toISOString(), statusCode: 200, reason: 'OK', detail: '200' }; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
-/* Claude stub: จำลอง api.anthropic.com เก็บคำขอที่เซิร์ฟเวอร์ส่งออก (ใช้ทดสอบน้อง AC711 ช่วงท้าย) */
+/* Claude stub: จำลอง api.anthropic.com เก็บคำขอที่เซิร์ฟเวอร์ส่งออก (ใช้ทดสอบน้องส้ม ช่วงท้าย) */
 const AI_PORT = PORT + 200; const aiOut = [];
 const aiStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { const body = JSON.parse(b || '{}'); aiOut.push({ path: req.url, key: req.headers['x-api-key'], body }); const last = String((body.messages || []).slice(-1)[0]?.content || ''); const text = /ส่วนลด/.test(last) ? '[[UNKNOWN]] เรื่องส่วนลดผมขอส่งให้แอดมินตอบกลับนะครับ' : '**ราคา** 18,000 บาทต่อปี ไม่รวม VAT ครับ'; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'msg_stub', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })); }); });
 const lineSign = body => crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
@@ -230,7 +230,7 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       ok('shop-specific limit overrides the new default', (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 12);
       ok('reset shop limit → follows default', (await api('POST', `/api/platform/admin/tenants/${t.id}/max-users`, { n: 0 }, at)).d.max_users === 15 && (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 15);
       await api('PUT', '/api/platform/admin/site', { max_users: 10 }, at); }
-    // ---------- น้อง AC711: ผูก LINE แอดมิน, การ์ดอนุมัติ, AI แชต, สอนคำตอบ ----------
+    // ---------- น้องส้ม: ผูก LINE แอดมิน, การ์ดอนุมัติ, AI แชต, สอนคำตอบ ----------
     { const sleep = ms => new Promise(r => setTimeout(r, ms));
       const hook = async (...events) => { const b = JSON.stringify({ events }); const r = await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(b) }, body: b }); await sleep(450); return r.status; };
       const msgEv = (rt, uid, text) => ({ type: 'message', replyToken: rt, source: { type: 'user', userId: uid }, message: { type: 'text', text } });
@@ -239,7 +239,7 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       const flexData = m => JSON.stringify(m || {});
       const pushesTo = uid => lineOut.filter(x => x.path === '/v2/bot/message/push' && x.body.to === uid).map(x => x.body.messages[0]);
       const ADM = 'Uadmin001';
-      const ov0 = await api('GET', '/api/platform/admin/bot', null, at); ok('bot overview: enabled, no AI key, no admins', ov0.status === 200 && ov0.d.enabled === true && ov0.d.ai_ready === false && ov0.d.admins.length === 0 && ov0.d.guide_loaded === true && ov0.d.name === 'น้อง AC711', JSON.stringify(ov0.d).slice(0, 200));
+      const ov0 = await api('GET', '/api/platform/admin/bot', null, at); ok('bot overview: enabled, no AI key, no admins', ov0.status === 200 && ov0.d.enabled === true && ov0.d.ai_ready === false && ov0.d.admins.length === 0 && ov0.d.guide_loaded === true && ov0.d.name === 'น้องส้ม', JSON.stringify(ov0.d).slice(0, 200));
       ok('bot overview needs admin token', (await api('GET', '/api/platform/admin/bot')).status === 401);
       ok('site: chat hidden while no AI key and nothing taught', (await api('GET', '/api/platform/site')).d.bot.enabled === false);
       const ac = await api('POST', '/api/platform/admin/bot/admin-code', {}, at); ok('admin LINE link code is 6 digits', ac.status === 200 && /^\d{6}$/.test(ac.d.code) && ac.d.minutes === 15);
@@ -297,8 +297,9 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       const ov4 = (await api('GET', '/api/platform/admin/bot', null, at2)).d; ok('after restart: AI ready, admin LINE link kept', ov4.ai_ready === true && ov4.admins.length === 1 && ov4.faq.length === 1);
       const w1 = await api('POST', '/api/platform/chat', { sid: 'web3', messages: [{ role: 'user', content: 'ราคาเท่าไหร่' }] }); const q1 = aiOut[aiOut.length - 1];
       ok('web chat: AI answer returned without markdown', w1.status === 200 && w1.d.text === 'ราคา 18,000 บาทต่อปี ไม่รวม VAT ครับ' && w1.d.unknown === false, JSON.stringify(w1.d));
-      const sys = q1.body.system.map(x => x.text).join('\n'); ok('AI request: key, persona, live price, guide and taught answers in the prompt', q1.key === 'smoke-ai-key' && /น้อง AC711/.test(sys) && /18,000 บาท\/ปี/.test(sys) && /ขายหน้าร้าน \(POS\)/.test(sys) && /มีแอปมือถือไหม/.test(sys) && q1.body.system[0].cache_control?.type === 'ephemeral');
+      const sys = q1.body.system.map(x => x.text).join('\n'); ok('AI request: key, persona, live price, guide and taught answers in the prompt', q1.key === 'smoke-ai-key' && /น้องส้ม/.test(sys) && /18,000 บาท\/ปี/.test(sys) && /ขายหน้าร้าน \(POS\)/.test(sys) && /มีแอปมือถือไหม/.test(sys) && q1.body.system[0].cache_control?.type === 'ephemeral');
       ok('AI request: provider-only guide sections are left out', !/ADMIN_RESET/.test(sys));
+      ok('AI request: detailed per-menu guide is in the prompt', /คู่มือการใช้งานรายเมนู/.test(sys) && /สร้างรอบเงินเดือน/.test(sys) && /โอนย้ายสาขา/.test(sys) && /ทำใบสำคัญจ่าย/.test(sys) && sys.length < 160000, String(sys.length));
       await hook(msgEv('rt-g1', 'Ucust2', 'ราคาเท่าไหร่ครับ')); ok('LINE: AI answers a general question', replyOf('rt-g1')[0]?.text === 'ราคา 18,000 บาทต่อปี ไม่รวม VAT ครับ');
       await hook(msgEv('rt-g2', 'Ucust2', 'ขอส่วนลดได้ไหม')); const q2 = aiOut[aiOut.length - 1]; const ov5 = (await api('GET', '/api/platform/admin/bot', null, at2)).d;
       ok('LINE: chat history is sent with the next question', q2.body.messages.length === 3 && q2.body.messages[1].role === 'assistant');

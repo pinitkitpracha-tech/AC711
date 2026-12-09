@@ -1,5 +1,5 @@
 'use strict';
-/* bot.js — "น้อง AC711" ผู้ช่วย AI ฝั่งผู้ให้บริการ (ตอบผู้สนใจ/ลูกค้าใน LINE OA และหน้าเว็บ) + แอดมินผ่าน LINE
+/* bot.js — "น้องส้ม" ผู้ช่วย AI ฝั่งผู้ให้บริการ (ตอบผู้สนใจ/ลูกค้าใน LINE OA และหน้าเว็บ) + แอดมินผ่าน LINE
    - แอดมินผูก LINE ของตัวเองด้วยรหัส 6 หลักจาก Admin Console (พิมพ์ "แอดมิน 123456" ในแชต OA)
    - การ์ดแจ้งเตือนผู้สมัครใหม่/แจ้งชำระเงิน เข้า LINE แอดมิน พร้อมปุ่มอนุมัติ (มีขั้นยืนยัน)
    - AI ตอบจากเนื้อหาเว็บไซต์ + คู่มือผู้ใช้ + คำตอบที่แอดมินสอน คำถามที่ตอบไม่ได้ส่งเข้า LINE แอดมิน
@@ -18,13 +18,14 @@ CREATE TABLE IF NOT EXISTS bot_chats (user_id TEXT PRIMARY KEY, history TEXT, up
 CREATE TABLE IF NOT EXISTS bot_usage (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0);
 `);
 
-const NAME = 'น้อง AC711';
+const NAME = 'น้องส้ม';
 const MODEL = process.env.BOT_MODEL || 'claude-sonnet-5-5';
-const DEFAULTS = { enabled: true, greeting: 'สวัสดีครับ ผมน้อง AC711 ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ', extra: '', daily_limit: 500, admins: [] };
+const DEFAULTS = { enabled: true, greeting: 'สวัสดีครับ ผมน้องส้ม ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ', extra: '', daily_limit: 500, admins: [] };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 
 /* ---------- ตั้งค่า (เก็บในตาราง site คีย์ bot) ---------- */
-function raw() { const r = db.prepare('SELECT json FROM site WHERE key = ?').get('bot'); let o = {}; try { o = r ? JSON.parse(r.json) : {}; } catch { } return { ...DEFAULTS, ...o, admins: Array.isArray(o.admins) ? o.admins : [] }; }
+const OLD_GREETING = 'สวัสดีครับ ผมน้อง AC711 ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ'; // ชื่อเดิมก่อน 1.0.34
+function raw() { const r = db.prepare('SELECT json FROM site WHERE key = ?').get('bot'); let o = {}; try { o = r ? JSON.parse(r.json) : {}; } catch { } if (o.greeting === OLD_GREETING) delete o.greeting; return { ...DEFAULTS, ...o, admins: Array.isArray(o.admins) ? o.admins : [] }; }
 function save(o) { db.prepare('INSERT INTO site (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json').run('bot', JSON.stringify(o)); }
 function settings() { const { code_hash, code_exp, ...s } = raw(); return s; }
 function update(patch) { const o = raw(); if ('enabled' in patch) o.enabled = !!patch.enabled; if ('greeting' in patch) o.greeting = String(patch.greeting || '').slice(0, 500) || DEFAULTS.greeting; if ('extra' in patch) o.extra = String(patch.extra || '').slice(0, 4000); if ('daily_limit' in patch) o.daily_limit = Math.max(0, Math.min(100000, Math.floor(+patch.daily_limit || 0))); save(o); return settings(); }
@@ -70,7 +71,7 @@ async function logUnanswered(channel, userRef, question) {
   const id = Number(db.prepare('INSERT INTO bot_unanswered (channel, user_ref, question, created_at) VALUES (?, ?, ?, ?)').run(channel, String(userRef || ''), question, platform.nowIso()).lastInsertRowid);
   /* จำกัดการแจ้งเตือนเรื่องนี้ 40 ครั้ง/วัน กันโควตาข้อความ LINE หมดจากการส่งคำถามรัว ๆ (คำถามยังอยู่ในหลังบ้านครบ) */
   if (askDay !== platform.today()) { askDay = platform.today(); askN = 0; } if (++askN > 40) return id;
-  await notifyAdmins(`❓ ${NAME} ตอบไม่ได้ #${id} (${channel === 'line' ? 'LINE' : 'เว็บ'})\n"${question}"\n\nสอนคำตอบได้ 2 วิธี\n1) พิมพ์ในแชตนี้: สอน ${id} ตามด้วยคำตอบ\n2) Admin Console → เมนู น้อง AC711`);
+  await notifyAdmins(`❓ ${NAME} ตอบไม่ได้ #${id} (${channel === 'line' ? 'LINE' : 'เว็บ'})\n"${question}"\n\nสอนคำตอบได้ 2 วิธี\n1) พิมพ์ในแชตนี้: สอน ${id} ตามด้วยคำตอบ\n2) Admin Console → เมนู น้องส้ม`);
   return id;
 }
 /* แอดมินสอนคำตอบ: จำเป็นคำตอบที่สอน และถ้าคำถามมาจาก LINE จะส่งคำตอบกลับไปหาลูกค้ารายนั้น */
@@ -89,9 +90,11 @@ const teachIn = text => { const m = String(text || '').match(TEACH_RE); return m
 let guideCache = null;
 function guide() {
   if (guideCache != null) return guideCache;
-  let txt = ''; for (const p of [path.join(__dirname, '..', 'docs', 'USER-GUIDE.md'), path.join(__dirname, '..', '..', 'docs', 'USER-GUIDE.md')]) { try { txt = fs.readFileSync(p, 'utf8'); break; } catch { } }
+  /* คู่มือ 2 ฉบับ: USER-GUIDE (เริ่มต้น/สมัคร/ชำระเงิน) + MENU-GUIDE (วิธีใช้รายเมนูแบบละเอียด) — อยู่ที่ docs/ ของ repo */
+  const read = name => { for (const p of [path.join(__dirname, '..', 'docs', name), path.join(__dirname, '..', '..', 'docs', name)]) { try { return fs.readFileSync(p, 'utf8'); } catch { } } return ''; };
   /* ตัดหัวข้อสำหรับผู้ให้บริการ (Admin Console / การ deploy) ออก ไม่ให้นำไปตอบลูกค้า */
-  const parts = txt.split(/\n(?=## )/); guideCache = parts.filter(s => !/^## .*(Admin Console|deploy)/i.test(s)).join('\n').slice(0, 90000); return guideCache;
+  const user = read('USER-GUIDE.md').split(/\n(?=## )/).filter(s => !/^## .*(Admin Console|deploy)/i.test(s)).join('\n');
+  guideCache = [user, read('MENU-GUIDE.md')].filter(Boolean).join('\n\n').slice(0, 160000); return guideCache;
 }
 function facts(cfg) {
   const total = Math.round((+cfg.price || 0) * (1 + (+cfg.vat || 7) / 100));
@@ -106,11 +109,11 @@ function facts(cfg) {
     `จุดเด่น: ${(cfg.features || []).map(f => `${f[1]} (${f[2]})`).join(' | ')}`,
     `สิ่งที่ได้ในแพ็กเกจ: ${(cfg.bullets || []).join(', ')}`].join('\n');
 }
-const PERSONA = `คุณคือ "${NAME}" ผู้ช่วย AI ของ AC711 ระบบบริหารร้านอะไหล่รถยนต์ อู่ซ่อมรถ และศูนย์บริการแบบหลายสาขาบนคลาวด์ หน้าที่คือตอบคำถามผู้สนใจและลูกค้าเกี่ยวกับระบบ ราคา การสมัคร การชำระเงิน และวิธีใช้งาน
+const PERSONA = `คุณคือ "${NAME}" ผู้ช่วย AI ของ AC711 ระบบบริหารร้านอะไหล่รถยนต์ อู่ซ่อมรถ และศูนย์บริการแบบหลายสาขาบนคลาวด์ หน้าที่คือตอบคำถามผู้สนใจและลูกค้าเกี่ยวกับระบบ ราคา การสมัคร การชำระเงิน และวิธีใช้งานแต่ละเมนู
 
 กติกาการตอบ
 - ตอบเป็นภาษาเดียวกับที่ผู้ใช้พิมพ์มา (ไทย อังกฤษ หรือลาว) สุภาพแบบพนักงานขายที่เป็นกันเอง ภาษาไทยใช้สรรพนาม "ผม" และลงท้ายทุกคำตอบด้วย "ครับ"
-- ตอบสั้น กระชับ ไม่เกิน 6 บรรทัด เป็นข้อความธรรมดา ห้ามใช้ Markdown (ห้ามใช้ ** # หรือตาราง) ใช้ขึ้นบรรทัดใหม่หรือเลข 1) 2) แทน
+- ตอบสั้น กระชับ ไม่เกิน 6 บรรทัด (คำถามวิธีใช้งานตอบเป็นขั้นตอน 1) 2) 3) ได้ไม่เกิน 10 บรรทัด และบอกชื่อเมนูกับปุ่มตามคู่มือ) เป็นข้อความธรรมดา ห้ามใช้ Markdown (ห้ามใช้ ** # หรือตาราง) ใช้ขึ้นบรรทัดใหม่หรือเลข 1) 2) แทน
 - ใช้เฉพาะข้อมูลในส่วน "ข้อมูลปัจจุบัน" "คำตอบที่แอดมินสอน" และ "คู่มือผู้ใช้" เท่านั้น ห้ามเดาราคา ส่วนลด โปรโมชั่น กำหนดเวลา หรือฟีเจอร์ที่ไม่มีในข้อมูล
 - ถ้าข้อมูลไม่พอจะตอบ หรือเป็นเรื่องที่ต้องให้คนตัดสินใจ (ขอส่วนลด ขอเพิ่มผู้ใช้ ขอใบเสนอราคา ปัญหาบัญชีเฉพาะราย การคืนเงิน) ให้ขึ้นต้นคำตอบด้วย [[UNKNOWN]] แล้วบอกผู้ใช้อย่างสุภาพว่าจะส่งเรื่องให้แอดมินตอบกลับ ห้ามแต่งคำตอบเอง
 - คุณดูข้อมูลบัญชีหรือข้อมูลร้านของลูกค้าไม่ได้ และห้ามขอรหัสผ่านจากผู้ใช้ ถ้าลืมรหัสผ่านให้ใช้ "ลืมรหัสผ่าน" ที่หน้าเข้าสู่ระบบ
@@ -139,7 +142,7 @@ async function answer({ channel, userRef = '', messages }) {
   const system = [
     { type: 'text', text: PERSONA + '\n\n===== คู่มือผู้ใช้ =====\n' + guide(), cache_control: { type: 'ephemeral' } },
     { type: 'text', text: `===== ข้อมูลปัจจุบัน =====\n${facts(cfg)}\n\n===== คำตอบที่แอดมินสอน (ใช้ก่อนแหล่งอื่น) =====\n${faq.map(f => `ถาม: ${f.question}\nตอบ: ${f.answer}`).join('\n\n') || '-'}${s.extra ? `\n\n===== คำสั่งเพิ่มเติมจากแอดมิน =====\n${s.extra}` : ''}\n\nช่องทางที่กำลังคุย: ${channel === 'line' ? 'แชต LINE Official Account' : 'แชตบนหน้าเว็บไซต์'}` }];
-  let res; try { res = await getClient().messages.create({ model: MODEL, max_tokens: 700, system, messages: msgs }); } catch (e) { console.error('bot AI failed', e.status || '', e.message); return { error: 'AI' }; }
+  let res; try { res = await getClient().messages.create({ model: MODEL, max_tokens: 900, system, messages: msgs }); } catch (e) { console.error('bot AI failed', e.status || '', e.message); return { error: 'AI' }; }
   let text = (res.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
   const unknown = text.includes('[[UNKNOWN]]') || res.stop_reason === 'refusal' || !text;
   text = text.replace(/\[\[UNKNOWN\]\]/g, '').replace(/\*\*/g, '').trim() || 'ขออภัยครับ เรื่องนี้ผมขอส่งให้แอดมินตอบกลับนะครับ';

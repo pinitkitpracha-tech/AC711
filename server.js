@@ -159,7 +159,7 @@ P.put('/admin/site', adminOnly, (req, res) => { const o = { ...platform.site(), 
 P.delete('/admin/site', adminOnly, (req, res) => { platform.saveSite({}); res.json({ ok: true }); });
 P.put('/admin/password', adminOnly, (req, res) => { const pw = String(req.body.password || ''); if (pw.length < 8) return bad(res, 400, 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'); platform.setAdmin(String(req.body.user || 'admin').trim(), pw); res.json({ ok: true }); });
 P.get('/admin/export', adminOnly, (req, res) => res.json({ tenants: platform.listTenants(), payments: platform.listPayments('all').map(({ slip, ...p }) => p), exported_at: platform.nowIso() }));
-/* LINE webhook: รหัส AC-XXXXXX → ผูกบัญชีลูกค้า · "แอดมิน 123456" → ผูก LINE แอดมิน · ปุ่มในการ์ด → อนุมัติ · ข้อความอื่น → น้อง AC711 ตอบ */
+/* LINE webhook: รหัส AC-XXXXXX → ผูกบัญชีลูกค้า · "แอดมิน 123456" → ผูก LINE แอดมิน · ปุ่มในการ์ด → อนุมัติ · ข้อความอื่น → น้องส้ม ตอบ */
 P.post('/line/webhook', async (req, res) => {
   if (!line.configured) return bad(res, 404, 'LINE ไม่ได้ตั้งค่า');
   if (!line.verifySignature(req.get('x-line-signature'), req.rawBody)) return bad(res, 401, 'ลายเซ็นไม่ถูกต้อง');
@@ -174,7 +174,7 @@ P.post('/line/webhook', async (req, res) => {
       const text = String(ev.message.text || '');
       const ac = bot.adminCodeIn(text);
       if (ac) { const pf = await line.profile(lid); const r = bot.claimAdmin(ac, lid, pf.displayName || ''); if (r === 'ok') platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: 'LINE:' + (pf.displayName || lid.slice(0, 8)), type: 'admin_line_link', detail: 'ผูก LINE แอดมิน', ua: 'LINE' });
-        await line.reply(ev.replyToken, r === 'ok' ? `ผูก LINE นี้เป็นแอดมินของ ${cfg.brand} แล้วครับ\nจากนี้ผู้สมัครใหม่ การแจ้งชำระเงิน และคำถามที่${bot.NAME}ตอบไม่ได้ จะส่งมาที่นี่ พร้อมปุ่มอนุมัติ\nพิมพ์ คำสั่ง เพื่อดูสิ่งที่ทำได้` : r === 'blocked' ? 'ใส่รหัสผิดหลายครั้ง กรุณาลองใหม่ในอีก 1 ชั่วโมงครับ' : 'รหัสไม่ถูกต้องหรือหมดอายุครับ ออกรหัสใหม่ได้ที่ Admin Console → เมนู น้อง AC711'); continue; }
+        await line.reply(ev.replyToken, r === 'ok' ? `ผูก LINE นี้เป็นแอดมินของ ${cfg.brand} แล้วครับ\nจากนี้ผู้สมัครใหม่ การแจ้งชำระเงิน และคำถามที่${bot.NAME}ตอบไม่ได้ จะส่งมาที่นี่ พร้อมปุ่มอนุมัติ\nพิมพ์ คำสั่ง เพื่อดูสิ่งที่ทำได้` : r === 'blocked' ? 'ใส่รหัสผิดหลายครั้ง กรุณาลองใหม่ในอีก 1 ชั่วโมงครับ' : 'รหัสไม่ถูกต้องหรือหมดอายุครับ ออกรหัสใหม่ได้ที่ Admin Console → เมนู น้องส้ม'); continue; }
       if (bot.isAdmin(lid) && await lineAdminText(ev, lid, text)) continue;
       const code = line.findCode(text); const u = code ? platform.userByLineCode(code) : null;
       if (u) {
@@ -186,7 +186,7 @@ P.post('/line/webhook', async (req, res) => {
         platform.logUsage({ tenant_id: t.id, tenant: t.company, email: t.owner_email, user: u.name, type: 'line_link', detail: st === 'pending' ? 'ยืนยันตัวตนผ่าน LINE และเริ่มทดลองใช้' : 'ผูกบัญชี LINE', ua: 'LINE' });
         continue;
       }
-      /* ข้อความทั่วไป → น้อง AC711 (ปิดบอท/ไม่มีคีย์ AI และไม่มีคำตอบที่สอน → ข้อความช่วยเหลือเดิม) */
+      /* ข้อความทั่วไป → น้องส้ม (ปิดบอท/ไม่มีคีย์ AI และไม่มีคำตอบที่สอน → ข้อความช่วยเหลือเดิม) */
       const r = code ? { off: true } : await bot.answerLine(lid, text);
       if (r.text) { await line.reply(ev.replyToken, r.text); continue; }
       if (r.limited || r.error === 'AI') { await line.reply(ev.replyToken, `ตอนนี้${bot.NAME}ตอบไม่ได้ชั่วคราวครับ รอแอดมินมาตอบสักครู่ หรือติดต่อ ${cfg.sales_email}`); continue; }
@@ -197,7 +197,7 @@ P.post('/line/webhook', async (req, res) => {
 /* สลิปสำหรับปุ่ม "ดูสลิป" ในการ์ด LINE (ลิงก์มีลายเซ็น อายุ 7 วัน) */
 P.get('/line/slip/:id', (req, res) => { let tk = null; try { tk = jwt.verify(String(req.query.k || ''), JWT_SECRET); } catch { } if (!tk || tk.slip !== req.params.id) return bad(res, 403, 'ลิงก์ไม่ถูกต้องหรือหมดอายุ'); const p = platform.payment(req.params.id); const m = p && String(p.slip || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s); if (!m) return bad(res, 404, 'ไม่พบสลิป'); res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox"); res.type(m[1]).send(Buffer.from(m[2], 'base64')); });
 
-/* ---------- น้อง AC711: แชตบนหน้าเว็บ + หลังบ้าน ---------- */
+/* ---------- น้องส้ม: แชตบนหน้าเว็บ + หลังบ้าน ---------- */
 const chatHits = new Map();
 const chatLimit = (req, res, next) => { const k = ip(req), now = Date.now(); const a = (chatHits.get(k) || []).filter(t => now - t < 60e3); if (a.length >= 12) return bad(res, 429, 'ส่งข้อความถี่เกินไป รอสักครู่แล้วลองใหม่'); a.push(now); chatHits.set(k, a); if (chatHits.size > 5000) chatHits.clear(); next(); };
 P.post('/chat', chatLimit, async (req, res) => { const sid = String(req.body.sid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40); const r = await bot.answer({ channel: 'web', userRef: sid, messages: req.body.messages }); const cfg = platform.site();
