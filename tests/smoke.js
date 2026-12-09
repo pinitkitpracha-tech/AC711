@@ -147,6 +147,7 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
     ok('invoice denied for other tenant', (await fetch(`${S}/api/platform/invoices/${ap.d.invoice_no}?token=${demo.d.token}`)).status === 403);
     ok('usage log recorded', (await api('GET', '/api/platform/admin/usage?days=1', null, at)).d.length > 5);
     ok('admin stats', (await api('GET', '/api/platform/admin/stats', null, at)).d.total >= 1);
+    { const st = (await api('GET', '/api/platform/admin/storage', null, at)).d; ok('admin storage status', typeof st.persistent === 'boolean' && st.db && st.db.size > 0 && st.data_dir.length > 0); }
     ok('reset password by admin', /^[A-Za-z0-9]{8}$/.test((await api('POST', `/api/platform/admin/tenants/${t.id}/reset-password`, {}, at)).d.password));
     ok('forgot password (unknown email is silent)', (await api('POST', '/api/platform/forgot', { email: 'nobody@example.com' })).d.ok);
     const fg = await api('POST', '/api/platform/forgot', { email }); const rt = fg.d.mail_preview.data.url.split('t=')[1];
