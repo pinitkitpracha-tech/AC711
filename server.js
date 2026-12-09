@@ -97,30 +97,30 @@ async function notifySignup(tenantId, mode) { if (!bot.admins().length) return; 
 async function notifyPayment(paymentId) { if (!bot.admins().length) return; const p = platform.payment(paymentId); if (!p) return; await bot.notifyAdmins(paymentCard(p, '💳 แจ้งชำระเงิน รอตรวจสอบ')); }
 const confirmCard = (title, rows, data, yes) => bot.card({ alt: title, title, color: '#b45309', rows, note: 'กดยืนยันเพื่อให้มีผลจริง', buttons: [{ label: yes, data, style: 'primary', color: '#16a34a' }, { label: 'ยกเลิก', data: 'act=x' }] });
 async function linePostback(ev) {
-  const lid = ev.source?.userId || ''; if (!bot.isAdmin(lid)) return line.reply(ev.replyToken, 'ปุ่มนี้ใช้ได้เฉพาะบัญชี LINE ที่ผูกเป็นแอดมินครับ');
+  const lid = ev.source?.userId || ''; if (!bot.isAdmin(lid)) return line.reply(ev.replyToken, 'ปุ่มนี้ใช้ได้เฉพาะบัญชี LINE ที่ผูกเป็นแอดมินค่ะ');
   const q = new URLSearchParams(ev.postback?.data || ''); const act = q.get('act'), id = q.get('id'); const who = 'LINE:' + (bot.admins().find(a => a.id === lid)?.name || 'แอดมิน');
-  if (act === 'x') return line.reply(ev.replyToken, 'ยกเลิกแล้วครับ ยังไม่มีการเปลี่ยนแปลง');
-  if (act === 'ta' || act === 'ta!') { const t = platform.tenant(id); if (!t || t.persist === 0) return line.reply(ev.replyToken, 'ไม่พบร้านนี้แล้วครับ (อาจถูกลบ)'); const st = platform.statusOf(t);
-    if (!['approve', 'pending'].includes(st[0])) return line.reply(ev.replyToken, `${t.company} เปิดใช้งานไปแล้วครับ (สถานะ ${st[1]})`);
+  if (act === 'x') return line.reply(ev.replyToken, 'ยกเลิกแล้วค่ะ ยังไม่มีการเปลี่ยนแปลง');
+  if (act === 'ta' || act === 'ta!') { const t = platform.tenant(id); if (!t || t.persist === 0) return line.reply(ev.replyToken, 'ไม่พบร้านนี้แล้วค่ะ (อาจถูกลบ)'); const st = platform.statusOf(t);
+    if (!['approve', 'pending'].includes(st[0])) return line.reply(ev.replyToken, `${t.company} เปิดใช้งานไปแล้วค่ะ (สถานะ ${st[1]})`);
     if (act === 'ta') return line.reply(ev.replyToken, confirmCard('ยืนยันเปิดใช้งาน?', [['ร้าน', t.company], ['อีเมล', t.owner_email], ['ผล', `ทดลองใช้ฟรี ${platform.site().trial_days} วัน`]], 'act=ta!&id=' + t.id, 'ยืนยันเปิดใช้งาน'));
     const r = await approveTenantAction(t); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: who, type: 'admin_approve', detail: `${t.company} (${t.owner_email})`, ua: 'LINE' });
-    return line.reply(ev.replyToken, `✅ เปิดใช้งาน ${t.company} แล้วครับ ทดลองใช้ถึง ${r.until}\nแจ้งลูกค้า: ${r.line_sent ? 'LINE ✔' : 'LINE ✖ (ลูกค้ายังไม่ผูก LINE)'} · ${r.sent ? 'อีเมล ✔' : 'อีเมล ✖'}`); }
-  if (['pa', 'pa!', 'pr', 'pr!'].includes(act)) { const p = platform.payment(id); if (!p) return line.reply(ev.replyToken, 'ไม่พบรายการนี้แล้วครับ');
-    if (p.status !== 'pending') return line.reply(ev.replyToken, `รายการของ ${p.company} ถูก${p.status === 'approved' ? 'อนุมัติ' : 'ปฏิเสธ'}ไปแล้วครับ`);
+    return line.reply(ev.replyToken, `✅ เปิดใช้งาน ${t.company} แล้วค่ะ ทดลองใช้ถึง ${r.until}\nแจ้งลูกค้า: ${r.line_sent ? 'LINE ✔' : 'LINE ✖ (ลูกค้ายังไม่ผูก LINE)'} · ${r.sent ? 'อีเมล ✔' : 'อีเมล ✖'}`); }
+  if (['pa', 'pa!', 'pr', 'pr!'].includes(act)) { const p = platform.payment(id); if (!p) return line.reply(ev.replyToken, 'ไม่พบรายการนี้แล้วค่ะ');
+    if (p.status !== 'pending') return line.reply(ev.replyToken, `รายการของ ${p.company} ถูก${p.status === 'approved' ? 'อนุมัติ' : 'ปฏิเสธ'}ไปแล้วค่ะ`);
     if (act === 'pa') return line.reply(ev.replyToken, confirmCard('ยืนยันว่าได้รับเงินแล้ว?', [['ร้าน', p.company], ['ยอด', baht(p.amount)], ['วันที่โอน', p.date], ['ผล', 'เปิดใช้รายปี +1 ปี และออกใบกำกับภาษี']], 'act=pa!&id=' + p.id, 'ยืนยันอนุมัติ'));
     if (act === 'pr') return line.reply(ev.replyToken, confirmCard('ยืนยันว่าไม่ผ่าน?', [['ร้าน', p.company], ['ยอด', baht(p.amount)], ['ผล', 'แจ้งลูกค้าให้ตรวจสอบและแจ้งชำระเงินใหม่']], 'act=pr!&id=' + p.id, 'ยืนยันไม่ผ่าน'));
-    if (act === 'pa!') { const r = await approvePaymentAction(p, who, 'LINE'); return line.reply(ev.replyToken, `✅ อนุมัติการชำระเงินของ ${p.company} แล้วครับ\nใช้งานได้ถึง ${r.until}\nใบกำกับภาษีเลขที่ ${r.invoice_no}\nแจ้งลูกค้าทาง LINE: ${r.line_sent ? '✔' : '✖ (ลูกค้ายังไม่ผูก LINE แจ้งทางอีเมลแล้ว)'}`); }
-    const r = await rejectPaymentAction(p, 'ตรวจสอบยอดโอนไม่พบหรือข้อมูลไม่ตรง กรุณาตรวจสอบแล้วแจ้งชำระเงินใหม่', who, 'LINE'); return line.reply(ev.replyToken, `บันทึกว่าไม่ผ่านแล้วครับ (${p.company})\nแจ้งลูกค้าทาง LINE: ${r.line_sent ? '✔' : '✖ (แจ้งทางอีเมลแล้ว)'}`); }
-  return line.reply(ev.replyToken, 'ไม่รู้จักคำสั่งนี้ครับ');
+    if (act === 'pa!') { const r = await approvePaymentAction(p, who, 'LINE'); return line.reply(ev.replyToken, `✅ อนุมัติการชำระเงินของ ${p.company} แล้วค่ะ\nใช้งานได้ถึง ${r.until}\nใบกำกับภาษีเลขที่ ${r.invoice_no}\nแจ้งลูกค้าทาง LINE: ${r.line_sent ? '✔' : '✖ (ลูกค้ายังไม่ผูก LINE แจ้งทางอีเมลแล้ว)'}`); }
+    const r = await rejectPaymentAction(p, 'ตรวจสอบยอดโอนไม่พบหรือข้อมูลไม่ตรง กรุณาตรวจสอบแล้วแจ้งชำระเงินใหม่', who, 'LINE'); return line.reply(ev.replyToken, `บันทึกว่าไม่ผ่านแล้วค่ะ (${p.company})\nแจ้งลูกค้าทาง LINE: ${r.line_sent ? '✔' : '✖ (แจ้งทางอีเมลแล้ว)'}`); }
+  return line.reply(ev.replyToken, 'ไม่รู้จักคำสั่งนี้ค่ะ');
 }
 /* ข้อความจากแอดมินในแชต OA: สอนคำตอบ เปิด/ปิดบอท ดูรายการรอ — คืน true เมื่อจัดการแล้ว */
 async function lineAdminText(ev, lid, text) {
-  const tc = bot.teachIn(text); if (tc) { try { const r = await bot.teach(tc.id, tc.answer); await line.reply(ev.replyToken, `จำคำตอบของ #${tc.id} แล้วครับ${r.pushed ? ' และส่งคำตอบกลับให้ลูกค้าแล้ว' : ''}`); } catch (e) { await line.reply(ev.replyToken, e.message + ' ครับ'); } return true; }
+  const tc = bot.teachIn(text); if (tc) { try { const r = await bot.teach(tc.id, tc.answer); await line.reply(ev.replyToken, `จำคำตอบของ #${tc.id} แล้วค่ะ${r.pushed ? ' และส่งคำตอบกลับให้ลูกค้าแล้ว' : ''}`); } catch (e) { await line.reply(ev.replyToken, e.message + ' ค่ะ'); } return true; }
   const k = text.trim();
-  if (/^(ปิดบอท|ปิด ai)$/i.test(k)) { bot.update({ enabled: false }); await line.reply(ev.replyToken, `ปิด ${bot.NAME} แล้วครับ ลูกค้าจะไม่ได้รับคำตอบอัตโนมัติจนกว่าจะพิมพ์ เปิดบอท`); return true; }
-  if (/^(เปิดบอท|เปิด ai)$/i.test(k)) { bot.update({ enabled: true }); await line.reply(ev.replyToken, `เปิด ${bot.NAME} แล้วครับ`); return true; }
-  if (/^(รออนุมัติ|รายการรอ|รอตรวจ)$/.test(k)) { const ts = platform.listTenants().filter(t => t.persist !== 0 && t.status[0] === 'approve').slice(0, 3); const ps = platform.listPayments('pending').slice(0, 2); const cards = [...ts.map(t => tenantCard(platform.tenant(t.id), '⏳ รออนุมัติ')), ...ps.map(p => paymentCard(platform.payment(p.id), '💳 แจ้งชำระเงิน รอตรวจสอบ'))]; await line.reply(ev.replyToken, cards.length ? cards : 'ตอนนี้ไม่มีรายการรออนุมัติครับ'); return true; }
-  if (/^(คำสั่ง|help|เมนู)$/i.test(k)) { await line.reply(ev.replyToken, `คำสั่งสำหรับแอดมินครับ\n• รออนุมัติ : ดูผู้สมัครและการแจ้งชำระเงินที่รอ\n• สอน <เลข> <คำตอบ> : สอนคำตอบของคำถามที่ ${bot.NAME} ตอบไม่ได้\n• ปิดบอท / เปิดบอท : หยุดหรือเปิดการตอบอัตโนมัติ`); return true; }
+  if (/^(ปิดบอท|ปิด ai)$/i.test(k)) { bot.update({ enabled: false }); await line.reply(ev.replyToken, `ปิด ${bot.NAME} แล้วค่ะ ลูกค้าจะไม่ได้รับคำตอบอัตโนมัติจนกว่าจะพิมพ์ เปิดบอท`); return true; }
+  if (/^(เปิดบอท|เปิด ai)$/i.test(k)) { bot.update({ enabled: true }); await line.reply(ev.replyToken, `เปิด ${bot.NAME} แล้วค่ะ`); return true; }
+  if (/^(รออนุมัติ|รายการรอ|รอตรวจ)$/.test(k)) { const ts = platform.listTenants().filter(t => t.persist !== 0 && t.status[0] === 'approve').slice(0, 3); const ps = platform.listPayments('pending').slice(0, 2); const cards = [...ts.map(t => tenantCard(platform.tenant(t.id), '⏳ รออนุมัติ')), ...ps.map(p => paymentCard(platform.payment(p.id), '💳 แจ้งชำระเงิน รอตรวจสอบ'))]; await line.reply(ev.replyToken, cards.length ? cards : 'ตอนนี้ไม่มีรายการรออนุมัติค่ะ'); return true; }
+  if (/^(คำสั่ง|help|เมนู)$/i.test(k)) { await line.reply(ev.replyToken, `คำสั่งสำหรับแอดมินค่ะ\n• รออนุมัติ : ดูผู้สมัครและการแจ้งชำระเงินที่รอ\n• สอน <เลข> <คำตอบ> : สอนคำตอบของคำถามที่ ${bot.NAME} ตอบไม่ได้\n• ปิดบอท / เปิดบอท : หยุดหรือเปิดการตอบอัตโนมัติ`); return true; }
   return false;
 }
 
@@ -167,14 +167,14 @@ P.post('/line/webhook', async (req, res) => {
   for (const ev of (req.body && req.body.events) || []) {
     try {
       const lid = ev.source?.userId || '';
-      if (ev.type === 'follow') { await line.reply(ev.replyToken, line.msg.welcome(cfg) + (bot.active() && bot.aiReady() ? `\n\nมีคำถามเรื่องระบบ ราคา หรือวิธีใช้งาน พิมพ์ถาม${bot.NAME}ได้เลยครับ` : '')); continue; }
+      if (ev.type === 'follow') { await line.reply(ev.replyToken, line.msg.welcome(cfg) + (bot.active() && bot.aiReady() ? `\n\nมีคำถามเรื่องระบบ ราคา หรือวิธีใช้งาน พิมพ์ถาม${bot.NAME}ได้เลยค่ะ` : '')); continue; }
       if (ev.type === 'postback') { await linePostback(ev); continue; }
       if (ev.type !== 'message' || ev.message?.type !== 'text') continue;
       if (ev.source?.type && ev.source.type !== 'user') continue; /* ตอบเฉพาะแชต 1:1 */
       const text = String(ev.message.text || '');
       const ac = bot.adminCodeIn(text);
       if (ac) { const pf = await line.profile(lid); const r = bot.claimAdmin(ac, lid, pf.displayName || ''); if (r === 'ok') platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: 'LINE:' + (pf.displayName || lid.slice(0, 8)), type: 'admin_line_link', detail: 'ผูก LINE แอดมิน', ua: 'LINE' });
-        await line.reply(ev.replyToken, r === 'ok' ? `ผูก LINE นี้เป็นแอดมินของ ${cfg.brand} แล้วครับ\nจากนี้ผู้สมัครใหม่ การแจ้งชำระเงิน และคำถามที่${bot.NAME}ตอบไม่ได้ จะส่งมาที่นี่ พร้อมปุ่มอนุมัติ\nพิมพ์ คำสั่ง เพื่อดูสิ่งที่ทำได้` : r === 'blocked' ? 'ใส่รหัสผิดหลายครั้ง กรุณาลองใหม่ในอีก 1 ชั่วโมงครับ' : 'รหัสไม่ถูกต้องหรือหมดอายุครับ ออกรหัสใหม่ได้ที่ Admin Console → เมนู น้องส้ม'); continue; }
+        await line.reply(ev.replyToken, r === 'ok' ? `ผูก LINE นี้เป็นแอดมินของ ${cfg.brand} แล้วค่ะ\nจากนี้ผู้สมัครใหม่ การแจ้งชำระเงิน และคำถามที่${bot.NAME}ตอบไม่ได้ จะส่งมาที่นี่ พร้อมปุ่มอนุมัติ\nพิมพ์ คำสั่ง เพื่อดูสิ่งที่ทำได้` : r === 'blocked' ? 'ใส่รหัสผิดหลายครั้ง กรุณาลองใหม่ในอีก 1 ชั่วโมงค่ะ' : 'รหัสไม่ถูกต้องหรือหมดอายุค่ะ ออกรหัสใหม่ได้ที่ Admin Console → เมนู น้องส้ม'); continue; }
       if (bot.isAdmin(lid) && await lineAdminText(ev, lid, text)) continue;
       const code = line.findCode(text); const u = code ? platform.userByLineCode(code) : null;
       if (u) {
@@ -189,8 +189,8 @@ P.post('/line/webhook', async (req, res) => {
       /* ข้อความทั่วไป → น้องส้ม (ปิดบอท/ไม่มีคีย์ AI และไม่มีคำตอบที่สอน → ข้อความช่วยเหลือเดิม) */
       const r = code ? { off: true } : await bot.answerLine(lid, text);
       if (r.text) { await line.reply(ev.replyToken, r.text); continue; }
-      if (r.limited || r.error === 'AI') { await line.reply(ev.replyToken, `ตอนนี้${bot.NAME}ตอบไม่ได้ชั่วคราวครับ รอแอดมินมาตอบสักครู่ หรือติดต่อ ${cfg.sales_email}`); continue; }
-      const known = platform.userByLineId(lid); await line.reply(ev.replyToken, known ? `บัญชี ${known.email} ผูกกับ LINE นี้แล้วครับ หากต้องการความช่วยเหลือติดต่อ ${cfg.sales_email}` : line.msg.unknown(cfg));
+      if (r.limited || r.error === 'AI') { await line.reply(ev.replyToken, `ตอนนี้${bot.NAME}ตอบไม่ได้ชั่วคราวค่ะ รอแอดมินมาตอบสักครู่ หรือติดต่อ ${cfg.sales_email}`); continue; }
+      const known = platform.userByLineId(lid); await line.reply(ev.replyToken, known ? `บัญชี ${known.email} ผูกกับ LINE นี้แล้วค่ะ หากต้องการความช่วยเหลือติดต่อ ${cfg.sales_email}` : line.msg.unknown(cfg));
     } catch (e) { console.error('LINE webhook event failed', e.message); }
   }
 });
@@ -203,8 +203,8 @@ const chatLimit = (req, res, next) => { const k = ip(req), now = Date.now(); con
 P.post('/chat', chatLimit, async (req, res) => { const sid = String(req.body.sid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40); const r = await bot.answer({ channel: 'web', userRef: sid, messages: req.body.messages }); const cfg = platform.site();
   if (r.text) return res.json({ text: r.text, unknown: !!r.unknown });
   if (r.error === 'EMPTY') return bad(res, 400, 'พิมพ์คำถามก่อนส่ง');
-  if (r.off) { if (r.noai) { try { await bot.logUnanswered('web', sid, (req.body.messages || []).slice(-1)[0]?.content); } catch { } return res.json({ text: `ขอบคุณที่สอบถามครับ ผมส่งคำถามนี้ให้แอดมินแล้ว ติดต่อกลับได้ทาง ${cfg.sales_email}${cfg.line_oa_id ? ' หรือ LINE ' + cfg.line_oa_id : ''} ครับ`, unknown: true }); } return bad(res, 503, 'แชตปิดให้บริการชั่วคราว'); }
-  res.json({ text: `ตอนนี้${bot.NAME}ตอบไม่ได้ชั่วคราวครับ ติดต่อ ${cfg.sales_email}${cfg.line_oa_id ? ' หรือ LINE ' + cfg.line_oa_id : ''} ได้เลยครับ`, unknown: true }); });
+  if (r.off) { if (r.noai) { try { await bot.logUnanswered('web', sid, (req.body.messages || []).slice(-1)[0]?.content); } catch { } return res.json({ text: `ขอบคุณที่สอบถามค่ะ ส้มส่งคำถามนี้ให้แอดมินแล้ว ติดต่อกลับได้ทาง ${cfg.sales_email}${cfg.line_oa_id ? ' หรือ LINE ' + cfg.line_oa_id : ''} ค่ะ`, unknown: true }); } return bad(res, 503, 'แชตปิดให้บริการชั่วคราว'); }
+  res.json({ text: `ตอนนี้${bot.NAME}ตอบไม่ได้ชั่วคราวค่ะ ติดต่อ ${cfg.sales_email}${cfg.line_oa_id ? ' หรือ LINE ' + cfg.line_oa_id : ''} ได้เลยค่ะ`, unknown: true }); });
 P.get('/admin/bot', adminOnly, (req, res) => res.json(bot.overview()));
 P.put('/admin/bot', adminOnly, (req, res) => { bot.update(req.body || {}); platform.logUsage({ tenant: 'ผู้ดูแลระบบ', user: req.admin.user, type: 'admin_site_update', detail: 'ตั้งค่า ' + bot.NAME, ua: ua(req) }); res.json(bot.overview()); });
 P.post('/admin/bot/admin-code', adminOnly, (req, res) => { if (!line.configured) return bad(res, 400, 'ยังไม่ตั้งค่า LINE บนเซิร์ฟเวอร์'); res.json(bot.newAdminCode()); });

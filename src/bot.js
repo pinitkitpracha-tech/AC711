@@ -20,12 +20,12 @@ CREATE TABLE IF NOT EXISTS bot_usage (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)
 
 const NAME = 'น้องส้ม';
 const MODEL = process.env.BOT_MODEL || 'claude-sonnet-5-5';
-const DEFAULTS = { enabled: true, greeting: 'สวัสดีครับ ผมน้องส้ม ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ', extra: '', daily_limit: 500, admins: [] };
+const DEFAULTS = { enabled: true, greeting: 'สวัสดีค่ะ น้องส้มค่ะ ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยค่ะ', extra: '', daily_limit: 500, admins: [] };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 
 /* ---------- ตั้งค่า (เก็บในตาราง site คีย์ bot) ---------- */
-const OLD_GREETING = 'สวัสดีครับ ผมน้อง AC711 ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ'; // ชื่อเดิมก่อน 1.0.34
-function raw() { const r = db.prepare('SELECT json FROM site WHERE key = ?').get('bot'); let o = {}; try { o = r ? JSON.parse(r.json) : {}; } catch { } if (o.greeting === OLD_GREETING) delete o.greeting; return { ...DEFAULTS, ...o, admins: Array.isArray(o.admins) ? o.admins : [] }; }
+const OLD_GREETINGS = ['สวัสดีครับ ผมน้อง AC711 ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ', 'สวัสดีครับ ผมน้องส้ม ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ']; // ค่าเริ่มต้นเดิมก่อน 1.0.35
+function raw() { const r = db.prepare('SELECT json FROM site WHERE key = ?').get('bot'); let o = {}; try { o = r ? JSON.parse(r.json) : {}; } catch { } if (OLD_GREETINGS.includes(o.greeting)) delete o.greeting; return { ...DEFAULTS, ...o, admins: Array.isArray(o.admins) ? o.admins : [] }; }
 function save(o) { db.prepare('INSERT INTO site (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json = excluded.json').run('bot', JSON.stringify(o)); }
 function settings() { const { code_hash, code_exp, ...s } = raw(); return s; }
 function update(patch) { const o = raw(); if ('enabled' in patch) o.enabled = !!patch.enabled; if ('greeting' in patch) o.greeting = String(patch.greeting || '').slice(0, 500) || DEFAULTS.greeting; if ('extra' in patch) o.extra = String(patch.extra || '').slice(0, 4000); if ('daily_limit' in patch) o.daily_limit = Math.max(0, Math.min(100000, Math.floor(+patch.daily_limit || 0))); save(o); return settings(); }
@@ -79,7 +79,7 @@ async function teach(id, answerText) {
   const u = db.prepare('SELECT * FROM bot_unanswered WHERE id = ?').get(id); answerText = String(answerText || '').trim().slice(0, 3000);
   if (!u) { const e = new Error('ไม่พบคำถามหมายเลขนี้'); e.status = 404; throw e; } if (!answerText) { const e = new Error('กรอกคำตอบ'); e.status = 400; throw e; }
   faqSave(null, u.question, answerText); db.prepare('UPDATE bot_unanswered SET answered_at = ?, answer = ? WHERE id = ?').run(platform.nowIso(), answerText, id);
-  let pushed = false; if (u.channel === 'line' && u.user_ref && line.configured) { try { await line.push(u.user_ref, `ขออภัยที่ให้รอครับ สำหรับคำถาม "${u.question.slice(0, 120)}"\n\n${answerText}`); pushed = true; } catch (e) { console.error('LINE teach push failed', e.message); } }
+  let pushed = false; if (u.channel === 'line' && u.user_ref && line.configured) { try { await line.push(u.user_ref, `ขออภัยที่ให้รอค่ะ สำหรับคำถาม "${u.question.slice(0, 120)}"\n\n${answerText}`); pushed = true; } catch (e) { console.error('LINE teach push failed', e.message); } }
   return { ok: true, question: u.question, pushed };
 }
 const dismiss = id => db.prepare('UPDATE bot_unanswered SET answered_at = ?, answer = ? WHERE id = ? AND answered_at IS NULL').run(platform.nowIso(), '', id).changes > 0;
@@ -112,7 +112,7 @@ function facts(cfg) {
 const PERSONA = `คุณคือ "${NAME}" ผู้ช่วย AI ของ AC711 ระบบบริหารร้านอะไหล่รถยนต์ อู่ซ่อมรถ และศูนย์บริการแบบหลายสาขาบนคลาวด์ หน้าที่คือตอบคำถามผู้สนใจและลูกค้าเกี่ยวกับระบบ ราคา การสมัคร การชำระเงิน และวิธีใช้งานแต่ละเมนู
 
 กติกาการตอบ
-- ตอบเป็นภาษาเดียวกับที่ผู้ใช้พิมพ์มา (ไทย อังกฤษ หรือลาว) สุภาพแบบพนักงานขายที่เป็นกันเอง ภาษาไทยใช้สรรพนาม "ผม" และลงท้ายทุกคำตอบด้วย "ครับ"
+- ตอบเป็นภาษาเดียวกับที่ผู้ใช้พิมพ์มา (ไทย อังกฤษ หรือลาว) สุภาพแบบพนักงานขายที่เป็นกันเอง เป็นผู้หญิง ภาษาไทยแทนตัวเองว่า "ส้ม" ลงท้ายประโยคบอกเล่าด้วย "ค่ะ" และประโยคคำถามด้วย "คะ" ห้ามใช้ "ครับ" หรือ "ผม"
 - ตอบสั้น กระชับ ไม่เกิน 6 บรรทัด (คำถามวิธีใช้งานตอบเป็นขั้นตอน 1) 2) 3) ได้ไม่เกิน 10 บรรทัด และบอกชื่อเมนูกับปุ่มตามคู่มือ) เป็นข้อความธรรมดา ห้ามใช้ Markdown (ห้ามใช้ ** # หรือตาราง) ใช้ขึ้นบรรทัดใหม่หรือเลข 1) 2) แทน
 - ใช้เฉพาะข้อมูลในส่วน "ข้อมูลปัจจุบัน" "คำตอบที่แอดมินสอน" และ "คู่มือผู้ใช้" เท่านั้น ห้ามเดาราคา ส่วนลด โปรโมชั่น กำหนดเวลา หรือฟีเจอร์ที่ไม่มีในข้อมูล
 - ถ้าข้อมูลไม่พอจะตอบ หรือเป็นเรื่องที่ต้องให้คนตัดสินใจ (ขอส่วนลด ขอเพิ่มผู้ใช้ ขอใบเสนอราคา ปัญหาบัญชีเฉพาะราย การคืนเงิน) ให้ขึ้นต้นคำตอบด้วย [[UNKNOWN]] แล้วบอกผู้ใช้อย่างสุภาพว่าจะส่งเรื่องให้แอดมินตอบกลับ ห้ามแต่งคำตอบเอง
@@ -145,7 +145,7 @@ async function answer({ channel, userRef = '', messages }) {
   let res; try { res = await getClient().messages.create({ model: MODEL, max_tokens: 900, system, messages: msgs }); } catch (e) { console.error('bot AI failed', e.status || '', e.message); return { error: 'AI' }; }
   let text = (res.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
   const unknown = text.includes('[[UNKNOWN]]') || res.stop_reason === 'refusal' || !text;
-  text = text.replace(/\[\[UNKNOWN\]\]/g, '').replace(/\*\*/g, '').trim() || 'ขออภัยครับ เรื่องนี้ผมขอส่งให้แอดมินตอบกลับนะครับ';
+  text = text.replace(/\[\[UNKNOWN\]\]/g, '').replace(/\*\*/g, '').trim() || 'ขออภัยค่ะ เรื่องนี้ส้มขอส่งให้แอดมินตอบกลับนะคะ';
   let unanswered_id = null; if (unknown) { try { unanswered_id = await logUnanswered(channel, userRef, question); } catch (e) { console.error('bot unanswered log failed', e.message); } }
   return { text, unknown, unanswered_id };
 }
