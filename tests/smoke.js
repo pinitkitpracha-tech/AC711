@@ -17,7 +17,10 @@ const crypto = require('crypto');
 /* LINE stub: จำลอง api.line.me เก็บข้อความ reply/push ที่เซิร์ฟเวอร์ส่งออก */
 const LINE_PORT = PORT + 100; const LINE_SECRET = 'smoke-line-secret'; const lineOut = [];
 let stubWebhook = { endpoint: '', active: false };
-const lineStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { const body = JSON.parse(b || '{}'); lineOut.push({ method: req.method, path: req.url, auth: req.headers.authorization, body }); let out = {}; if (req.url === '/v2/bot/info') out = { userId: 'Ubot', basicId: '@ac711test', displayName: 'AC711 Test Bot' }; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'GET') out = stubWebhook; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'PUT') stubWebhook = { endpoint: body.endpoint, active: true }; else if (req.url === '/v2/bot/channel/webhook/test') out = { success: true, timestamp: new Date().toISOString(), statusCode: 200, reason: 'OK', detail: '200' }; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
+const lineStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { const body = JSON.parse(b || '{}'); lineOut.push({ method: req.method, path: req.url, auth: req.headers.authorization, body }); let out = {}; if (req.url.startsWith('/v2/bot/profile/')) out = { displayName: 'แอดมินทดสอบ', userId: req.url.split('/').pop() }; else if (req.url === '/v2/bot/info') out = { userId: 'Ubot', basicId: '@ac711test', displayName: 'AC711 Test Bot' }; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'GET') out = stubWebhook; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'PUT') stubWebhook = { endpoint: body.endpoint, active: true }; else if (req.url === '/v2/bot/channel/webhook/test') out = { success: true, timestamp: new Date().toISOString(), statusCode: 200, reason: 'OK', detail: '200' }; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
+/* Claude stub: จำลอง api.anthropic.com เก็บคำขอที่เซิร์ฟเวอร์ส่งออก (ใช้ทดสอบน้อง AC711 ช่วงท้าย) */
+const AI_PORT = PORT + 200; const aiOut = [];
+const aiStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { const body = JSON.parse(b || '{}'); aiOut.push({ path: req.url, key: req.headers['x-api-key'], body }); const last = String((body.messages || []).slice(-1)[0]?.content || ''); const text = /ส่วนลด/.test(last) ? '[[UNKNOWN]] เรื่องส่วนลดผมขอส่งให้แอดมินตอบกลับนะครับ' : '**ราคา** 18,000 บาทต่อปี ไม่รวม VAT ครับ'; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'msg_stub', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })); }); });
 const lineSign = body => crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
 const ENV = { ...process.env, PORT: String(PORT), DATA_DIR, JWT_SECRET: 'smoke-test-secret', ADMIN_PASSWORD: 'admin711', BASE_URL: S, SAVE_DELAY_MS: '100', LINE_CHANNEL_ACCESS_TOKEN: 'smoke-line-token', LINE_CHANNEL_SECRET: LINE_SECRET, LINE_API_BASE: `http://127.0.0.1:${LINE_PORT}` };
 let proc = null; let passed = 0;
@@ -181,7 +184,7 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       const evBody = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt-1', source: { type: 'user', userId: 'Uline123' }, message: { type: 'text', text: 'รหัส ' + su.d.line.code.toLowerCase() } }] });
       const bad1 = await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': 'nope' }, body: evBody }); ok('LINE webhook rejects bad signature', bad1.status === 401);
       const okw = await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(evBody) }, body: evBody }); ok('LINE webhook accepts signed request', okw.status === 200);
-      await new Promise(r => setTimeout(r, 400));
+      await new Promise(r => setTimeout(r, 900));
       const rp = lineOut.find(x => x.path === '/v2/bot/message/reply' && x.body.replyToken === 'rt-1');
       ok('LINE reply contains new password + pending notice', !!rp && rp.auth === 'Bearer smoke-line-token' && /รหัสผ่านใหม่: \S+/.test(rp.body.messages[0].text) && /รอผู้ให้บริการ/.test(rp.body.messages[0].text), rp && rp.body.messages[0].text.slice(0, 120));
       const linePw = rp.body.messages[0].text.match(/รหัสผ่านใหม่: (\S+)/)[1];
@@ -227,9 +230,93 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       ok('shop-specific limit overrides the new default', (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 12);
       ok('reset shop limit → follows default', (await api('POST', `/api/platform/admin/tenants/${t.id}/max-users`, { n: 0 }, at)).d.max_users === 15 && (await api('GET', '/api/ac711/staff/limit', null, tk)).d.max_users === 15);
       await api('PUT', '/api/platform/admin/site', { max_users: 10 }, at); }
+    // ---------- น้อง AC711: ผูก LINE แอดมิน, การ์ดอนุมัติ, AI แชต, สอนคำตอบ ----------
+    { const sleep = ms => new Promise(r => setTimeout(r, ms));
+      const hook = async (...events) => { const b = JSON.stringify({ events }); const r = await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(b) }, body: b }); await sleep(450); return r.status; };
+      const msgEv = (rt, uid, text) => ({ type: 'message', replyToken: rt, source: { type: 'user', userId: uid }, message: { type: 'text', text } });
+      const pbEv = (rt, uid, data) => ({ type: 'postback', replyToken: rt, source: { type: 'user', userId: uid }, postback: { data } });
+      const replyOf = rt => lineOut.find(x => x.path === '/v2/bot/message/reply' && x.body.replyToken === rt)?.body.messages || [];
+      const flexData = m => JSON.stringify(m || {});
+      const pushesTo = uid => lineOut.filter(x => x.path === '/v2/bot/message/push' && x.body.to === uid).map(x => x.body.messages[0]);
+      const ADM = 'Uadmin001';
+      const ov0 = await api('GET', '/api/platform/admin/bot', null, at); ok('bot overview: enabled, no AI key, no admins', ov0.status === 200 && ov0.d.enabled === true && ov0.d.ai_ready === false && ov0.d.admins.length === 0 && ov0.d.guide_loaded === true && ov0.d.name === 'น้อง AC711', JSON.stringify(ov0.d).slice(0, 200));
+      ok('bot overview needs admin token', (await api('GET', '/api/platform/admin/bot')).status === 401);
+      ok('site: chat hidden while no AI key and nothing taught', (await api('GET', '/api/platform/site')).d.bot.enabled === false);
+      const ac = await api('POST', '/api/platform/admin/bot/admin-code', {}, at); ok('admin LINE link code is 6 digits', ac.status === 200 && /^\d{6}$/.test(ac.d.code) && ac.d.minutes === 15);
+      const wrongCode = ac.d.code === '000000' ? '111111' : '000000';
+      await hook(msgEv('rt-a1', ADM, 'แอดมิน ' + wrongCode)); ok('wrong admin code rejected', /ไม่ถูกต้องหรือหมดอายุ/.test(replyOf('rt-a1')[0]?.text || '') && (await api('GET', '/api/platform/admin/bot', null, at)).d.admins.length === 0);
+      await hook(msgEv('rt-a2', ADM, 'admin ' + ac.d.code)); const ov1 = (await api('GET', '/api/platform/admin/bot', null, at)).d;
+      ok('correct admin code links this LINE as admin (with display name)', /ผูก LINE นี้เป็นแอดมิน/.test(replyOf('rt-a2')[0]?.text || '') && ov1.admins.length === 1 && ov1.admins[0].id === ADM && ov1.admins[0].name === 'แอดมินทดสอบ', JSON.stringify(ov1.admins));
+      await hook(msgEv('rt-a3', 'Uother', 'แอดมิน ' + ac.d.code)); ok('admin code is single-use', /ไม่ถูกต้องหรือหมดอายุ/.test(replyOf('rt-a3')[0]?.text || '') && (await api('GET', '/api/platform/admin/bot', null, at)).d.admins.length === 1);
+      const tst = await api('POST', '/api/platform/admin/bot/test', {}, at); ok('test card pushed to admin LINE', tst.d.ok === true && pushesTo(ADM).some(m => m.type === 'flex' && /ทดสอบการแจ้งเตือน/.test(m.altText)));
+      // ผู้สมัครใหม่ (โหมดอนุมัติ) → การ์ดเข้า LINE แอดมิน → กดอนุมัติ → ยืนยัน → เปิดใช้งาน
+      await api('PUT', '/api/platform/admin/site', { signup_mode: 'approve' }, at);
+      const em = 'botflow' + Date.now() + '@example.com'; const su = await api('POST', '/api/platform/signup', { form: { email: em, name: 'คุณบอท', company: 'ร้านทดสอบการ์ด', phone: '0822222222', province: 'กรุงเทพ', branches: 2 }, consent: { terms: true } }); await sleep(300);
+      const row = async () => (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em); const tid = (await row()).id;
+      const sc = pushesTo(ADM).find(m => m.type === 'flex' && /ร้านทดสอบการ์ด/.test(m.altText)); ok('new signup → card with approve button pushed to admin', !!sc && flexData(sc).includes('act=ta&id=' + tid) && /รออนุมัติ/.test(sc.altText), sc && sc.altText);
+      await hook(pbEv('rt-p0', 'Uother', 'act=ta!&id=' + tid)); ok('postback from non-admin is refused', /เฉพาะบัญชี LINE ที่ผูกเป็นแอดมิน/.test(replyOf('rt-p0')[0]?.text || '') && (await row()).status[0] === 'approve');
+      await hook(pbEv('rt-p1', ADM, 'act=ta&id=' + tid)); ok('approve button asks for confirmation first (nothing changes yet)', replyOf('rt-p1')[0]?.type === 'flex' && flexData(replyOf('rt-p1')[0]).includes('act=ta!&id=' + tid) && (await row()).status[0] === 'approve');
+      await hook(pbEv('rt-p1x', ADM, 'act=x')); ok('cancel button changes nothing', /ยกเลิกแล้ว/.test(replyOf('rt-p1x')[0]?.text || '') && (await row()).status[0] === 'approve');
+      await hook(pbEv('rt-p2', ADM, 'act=ta!&id=' + tid)); ok('confirm → tenant on trial + result reply', /เปิดใช้งาน ร้านทดสอบการ์ด แล้ว/.test(replyOf('rt-p2')[0]?.text || '') && (await row()).status[0] === 'trial', replyOf('rt-p2')[0]?.text);
+      await hook(pbEv('rt-p3', ADM, 'act=ta!&id=' + tid)); ok('pressing confirm again is harmless', /เปิดใช้งานไปแล้ว/.test(replyOf('rt-p3')[0]?.text || ''));
+      await api('PUT', '/api/platform/admin/site', { signup_mode: 'email' }, at);
+      // แจ้งชำระเงิน → การ์ด → อนุมัติจาก LINE → รายปี + ใบกำกับภาษี
+      const otk = (await api('POST', '/api/ac711/auth/login', { username: em, password: su.d.credentials.password })).d.token;
+      const slip = 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg-bytes').toString('base64');
+      const pay = await api('POST', '/api/platform/payments', { amount: 19260, date: '2026-12-09', method: 'โอน', ref: 'REF-BOT', slip }, otk); await sleep(300);
+      const pc = pushesTo(ADM).find(m => m.type === 'flex' && /แจ้งชำระเงิน/.test(m.altText) && /ร้านทดสอบการ์ด/.test(m.altText)); ok('payment notice → card with approve/reject pushed to admin', pay.status === 200 && !!pc && flexData(pc).includes('act=pa&id=' + pay.d.id) && flexData(pc).includes('act=pr&id=' + pay.d.id) && /19,260/.test(pc.altText), pc && pc.altText);
+      const jwtLib = require('jsonwebtoken'); const k = jwtLib.sign({ slip: pay.d.id }, 'smoke-test-secret', { expiresIn: '1h' });
+      ok('slip link: bad signature → 403', (await fetch(`${S}/api/platform/line/slip/${pay.d.id}?k=nope`)).status === 403);
+      { const r = await fetch(`${S}/api/platform/line/slip/${pay.d.id}?k=${k}`); ok('slip link: signed → image', r.status === 200 && /image\/jpeg/.test(r.headers.get('content-type')) && Buffer.from(await r.arrayBuffer()).toString() === 'fake-jpeg-bytes'); }
+      await hook(pbEv('rt-y1', ADM, 'act=pa&id=' + pay.d.id)); ok('payment approve asks for confirmation first', replyOf('rt-y1')[0]?.type === 'flex' && flexData(replyOf('rt-y1')[0]).includes('act=pa!&id=' + pay.d.id) && (await api('GET', '/api/platform/admin/payments?f=pending', null, at)).d.some(p => p.id === pay.d.id));
+      await hook(pbEv('rt-y2', ADM, 'act=pa!&id=' + pay.d.id)); const r2 = await row();
+      ok('confirm → annual plan + tax invoice issued', /INV-\d{6}-\d{4}/.test(replyOf('rt-y2')[0]?.text || '') && r2.status[0] === 'annual' && (await api('GET', '/api/platform/admin/tenants/' + tid, null, at)).d.invoices.length === 1, replyOf('rt-y2')[0]?.text);
+      await hook(pbEv('rt-y3', ADM, 'act=pa!&id=' + pay.d.id)); ok('approving the same payment twice does not issue a second invoice', /อนุมัติไปแล้ว/.test(replyOf('rt-y3')[0]?.text || '') && (await api('GET', '/api/platform/admin/tenants/' + tid, null, at)).d.invoices.length === 1);
+      ok('LINE approvals are in the usage log', (await api('GET', '/api/platform/admin/usage?days=1', null, at)).d.some(l => /^LINE:/.test(l.user) && l.type === 'admin_activate'));
+      // คำสั่งแอดมินในแชต
+      await hook(msgEv('rt-c1', ADM, 'รออนุมัติ')); ok('admin command: pending list', /ไม่มีรายการรออนุมัติ/.test(replyOf('rt-c1')[0]?.text || '') || replyOf('rt-c1')[0]?.type === 'flex');
+      await hook(msgEv('rt-c2', ADM, 'ปิดบอท')); ok('admin command: bot off', (await api('GET', '/api/platform/admin/bot', null, at)).d.enabled === false);
+      await hook(msgEv('rt-c3', ADM, 'เปิดบอท')); ok('admin command: bot on', (await api('GET', '/api/platform/admin/bot', null, at)).d.enabled === true);
+      await hook(msgEv('rt-c4', 'Uother', 'ปิดบอท')); ok('non-admin cannot switch the bot off', (await api('GET', '/api/platform/admin/bot', null, at)).d.enabled === true);
+      // ไม่มีคีย์ AI: ตอบจากคำตอบที่สอน, ที่เหลือส่งเข้า LINE แอดมิน
+      const f1 = await api('POST', '/api/platform/admin/bot/faq', { question: 'มีแอปมือถือไหม', answer: 'ใช้ผ่านเบราว์เซอร์บนมือถือได้เลยครับ' }, at); ok('admin adds a taught answer', f1.status === 200 && f1.d.faq.length === 1);
+      ok('empty taught answer rejected', (await api('POST', '/api/platform/admin/bot/faq', { question: 'x', answer: '' }, at)).status === 400);
+      ok('site: chat shows once something is taught', (await api('GET', '/api/platform/site')).d.bot.enabled === true);
+      const c1 = await api('POST', '/api/platform/chat', { sid: 'web1', messages: [{ role: 'user', content: 'มีแอปมือถือไหม?' }] }); ok('web chat (no AI key): answers from taught answer', c1.status === 200 && /เบราว์เซอร์บนมือถือ/.test(c1.d.text));
+      const c2 = await api('POST', '/api/platform/chat', { sid: 'web1', messages: [{ role: 'user', content: 'รองรับเครื่องพิมพ์รุ่นไหนบ้าง' }] }); await sleep(200); const ov2 = (await api('GET', '/api/platform/admin/bot', null, at)).d;
+      ok('web chat (no AI key): unknown question logged + sent to admin LINE', c2.d.unknown === true && ov2.unanswered.length === 1 && ov2.unanswered[0].channel === 'web' && pushesTo(ADM).some(m => m.type === 'text' && /ตอบไม่ได้ #/.test(m.text) && /เครื่องพิมพ์/.test(m.text)));
+      ok('web chat: empty message → 400', (await api('POST', '/api/platform/chat', { sid: 'web1', messages: [] })).status === 400);
+      await hook(msgEv('rt-f1', 'Ucust1', 'มีแอปมือถือไหม')); ok('LINE (no AI key): taught answer is used', /เบราว์เซอร์บนมือถือ/.test(replyOf('rt-f1')[0]?.text || ''));
+      const uid1 = ov2.unanswered[0].id; await hook(msgEv('rt-t1', ADM, `สอน ${uid1} รองรับเครื่องพิมพ์ใบเสร็จ 80 มม. ทั่วไปครับ`)); const ov3 = (await api('GET', '/api/platform/admin/bot', null, at)).d;
+      ok('admin teaches from LINE → remembered, question cleared', /จำคำตอบของ #/.test(replyOf('rt-t1')[0]?.text || '') && ov3.faq.length === 2 && ov3.unanswered.length === 0);
+      ok('taught answer is used next time', /80 มม/.test((await api('POST', '/api/platform/chat', { sid: 'web2', messages: [{ role: 'user', content: 'รองรับเครื่องพิมพ์รุ่นไหนบ้าง' }] })).d.text));
+      ok('edit + delete taught answer', (await api('PUT', '/api/platform/admin/bot/faq/' + ov3.faq[0].id, { question: ov3.faq[0].question, answer: 'แก้แล้วครับ' }, at)).d.faq[0].answer === 'แก้แล้วครับ' && (await api('DELETE', '/api/platform/admin/bot/faq/' + ov3.faq[0].id, null, at)).d.faq.length === 1);
+      // มีคีย์ AI (Claude จำลอง): ตอบด้วย AI, [[UNKNOWN]] → แอดมินสอน → ส่งกลับลูกค้า
+      await new Promise(r => aiStub.listen(AI_PORT, '127.0.0.1', r)); await stop(); await start({ ANTHROPIC_API_KEY: 'smoke-ai-key', ANTHROPIC_BASE_URL: `http://127.0.0.1:${AI_PORT}` });
+      const at2 = (await api('POST', '/api/platform/admin/login', { user: 'admin', password: 'admin711' })).d.token;
+      const ov4 = (await api('GET', '/api/platform/admin/bot', null, at2)).d; ok('after restart: AI ready, admin LINE link kept', ov4.ai_ready === true && ov4.admins.length === 1 && ov4.faq.length === 1);
+      const w1 = await api('POST', '/api/platform/chat', { sid: 'web3', messages: [{ role: 'user', content: 'ราคาเท่าไหร่' }] }); const q1 = aiOut[aiOut.length - 1];
+      ok('web chat: AI answer returned without markdown', w1.status === 200 && w1.d.text === 'ราคา 18,000 บาทต่อปี ไม่รวม VAT ครับ' && w1.d.unknown === false, JSON.stringify(w1.d));
+      const sys = q1.body.system.map(x => x.text).join('\n'); ok('AI request: key, persona, live price, guide and taught answers in the prompt', q1.key === 'smoke-ai-key' && /น้อง AC711/.test(sys) && /18,000 บาท\/ปี/.test(sys) && /ขายหน้าร้าน \(POS\)/.test(sys) && /มีแอปมือถือไหม/.test(sys) && q1.body.system[0].cache_control?.type === 'ephemeral');
+      ok('AI request: provider-only guide sections are left out', !/ADMIN_RESET/.test(sys));
+      await hook(msgEv('rt-g1', 'Ucust2', 'ราคาเท่าไหร่ครับ')); ok('LINE: AI answers a general question', replyOf('rt-g1')[0]?.text === 'ราคา 18,000 บาทต่อปี ไม่รวม VAT ครับ');
+      await hook(msgEv('rt-g2', 'Ucust2', 'ขอส่วนลดได้ไหม')); const q2 = aiOut[aiOut.length - 1]; const ov5 = (await api('GET', '/api/platform/admin/bot', null, at2)).d;
+      ok('LINE: chat history is sent with the next question', q2.body.messages.length === 3 && q2.body.messages[1].role === 'assistant');
+      ok('LINE: question the AI cannot answer → polite reply + logged + admin notified', /ส่งให้แอดมิน/.test(replyOf('rt-g2')[0]?.text || '') && !/UNKNOWN/.test(replyOf('rt-g2')[0].text) && ov5.unanswered.length === 1 && ov5.unanswered[0].channel === 'line' && pushesTo(ADM).some(m => m.type === 'text' && /ส่วนลด/.test(m.text)));
+      const th = await api('POST', `/api/platform/admin/bot/unanswered/${ov5.unanswered[0].id}/teach`, { answer: 'ช่วงนี้ยังไม่มีส่วนลดครับ' }, at2);
+      ok('admin teaches in console → answer pushed back to that LINE customer', th.status === 200 && th.d.pushed === true && th.d.unanswered.length === 0 && pushesTo('Ucust2').some(m => /ยังไม่มีส่วนลด/.test(m.text)));
+      await hook(msgEv('rt-g3', 'Ucust2', 'AC-ZZZZZZ')); ok('unknown link code still gets the help reply (not sent to AI)', /ไม่พบรหัส/.test(replyOf('rt-g3')[0]?.text || ''));
+      const used = (await api('GET', '/api/platform/admin/bot', null, at2)).d.used_today; await api('PUT', '/api/platform/admin/bot', { daily_limit: used }, at2); const n0 = aiOut.length;
+      ok('daily limit stops AI calls', /ตอบไม่ได้ชั่วคราว/.test((await api('POST', '/api/platform/chat', { sid: 'web4', messages: [{ role: 'user', content: 'ราคา' }] })).d.text) && aiOut.length === n0);
+      await api('PUT', '/api/platform/admin/bot', { daily_limit: 500, enabled: false }, at2);
+      ok('bot switched off: site hides chat, chat endpoint 503', (await api('GET', '/api/platform/site')).d.bot.enabled === false && (await api('POST', '/api/platform/chat', { sid: 'web4', messages: [{ role: 'user', content: 'ราคา' }] })).status === 503);
+      await hook(msgEv('rt-g4', 'Ucust3', 'สวัสดี')); ok('bot switched off: LINE falls back to the help reply', /ไม่พบรหัส/.test(replyOf('rt-g4')[0]?.text || '') && aiOut.length === n0);
+      await api('PUT', '/api/platform/admin/bot', { enabled: true }, at2);
+      ok('unlink admin LINE', (await api('DELETE', '/api/platform/admin/bot/admins/' + ADM, null, at2)).d.admins.length === 0);
+      await hook(pbEv('rt-z1', ADM, 'act=ta!&id=' + tid)); ok('unlinked LINE can no longer use approval buttons', /เฉพาะบัญชี LINE ที่ผูกเป็นแอดมิน/.test(replyOf('rt-z1')[0]?.text || '')); }
     ok('SPA fallback serves index', (await fetch(S + '/some/deep/link')).status === 200);
     ok('unknown api → 404 json', (await api('GET', '/api/nothing')).status === 404);
     console.log(`\n✅ ผ่านทั้งหมด ${passed} ข้อ`);
   } catch (e) { console.error('\n❌ FAILED after', passed, 'checks:', e.message); process.exitCode = 1; }
-  finally { await stop(); lineStub.close(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); }
+  finally { await stop(); lineStub.close(); aiStub.close(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); }
 })();

@@ -16,6 +16,7 @@ async function runOnce(baseUrl) {
   const stale = platform.db.prepare("SELECT id FROM tenants WHERE verified = 0 AND persist = 1 AND created_at < datetime('now', '-30 days')").all();
   stale.forEach(r => { tenants.evict(r.id); platform.deleteTenant(r.id); });
   platform.pruneUsage(400);
+  try { require('./bot').prune(90); } catch (e) { console.error('bot prune failed', e.message); } // ลบประวัติแชต LINE ที่เก่ากว่า 90 วัน
   tenants.saveAll();
   // รีเซ็ตร้านสาธิตวันละครั้ง (ข้อมูลสาธิตอยู่ในหน่วยความจำ ใช้ร่วมกันทุกคน)
   if (Date.now() - lastDemoReset > 24 * 60 * 60e3) { lastDemoReset = Date.now(); tenants.reseedDemo(); }

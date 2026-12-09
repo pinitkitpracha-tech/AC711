@@ -18,7 +18,8 @@ const testWebhook = endpoint => req('POST', '/v2/bot/channel/webhook/test', { en
 /* ตั้ง Webhook URL ให้ตรงกับเซิร์ฟเวอร์นี้ (เรียกตอนสตาร์ทและจากปุ่มใน Admin Console) */
 async function ensureWebhook(endpoint) { if (!configured) return { configured: false }; const cur = await getWebhook(); let changed = false; if (cur.endpoint !== endpoint) { await setWebhook(endpoint); changed = true; } const after = changed ? await getWebhook() : cur; let test = null; try { test = await testWebhook(endpoint); } catch (e) { test = { success: false, reason: e.message }; } return { configured: true, endpoint: after.endpoint || endpoint, active: !!after.active, changed, test }; }
 async function status(endpoint) { if (!configured) return { configured: false }; const out = { configured: true, expected: endpoint }; try { const b = await botInfo(); out.bot = { name: b.displayName, basic_id: b.basicId, picture: b.pictureUrl || '', premium_id: b.premiumId || '' }; } catch (e) { out.error = e.message; return out; } try { const w = await getWebhook(); out.webhook = { endpoint: w.endpoint || '', active: !!w.active }; } catch (e) { out.webhook = { endpoint: '', active: false, error: e.message }; } return out; }
-const texts = m => [].concat(m).filter(Boolean).map(t => ({ type: 'text', text: String(t).slice(0, 4900) }));
+const texts = m => [].concat(m).filter(Boolean).slice(0, 5).map(t => (t && typeof t === 'object' ? t : { type: 'text', text: String(t).slice(0, 4900) })); // ข้อความธรรมดา หรือ object ข้อความ LINE (เช่น Flex)
+const profile = userId => req('GET', '/v2/bot/profile/' + encodeURIComponent(userId)).catch(() => ({}));
 const reply = (replyToken, m) => call('/v2/bot/message/reply', { replyToken, messages: texts(m) });
 const push = (to, m) => to ? call('/v2/bot/message/push', { to, messages: texts(m) }) : Promise.resolve({ sent: false });
 /* รหัสผูก LINE ที่แสดงบนหน้าจอหลังสมัคร เช่น AC-7K3M9P (ตัดตัวอักษรที่สับสน 0/O 1/I) */
@@ -27,13 +28,13 @@ const genCode = () => 'AC-' + Array.from(crypto.randomBytes(6), b => CODE_CHARS[
 const findCode = text => { const m = String(text || '').toUpperCase().replace(/\s+/g, '').match(/AC-?([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})/); return m ? 'AC-' + m[1] : null; };
 
 const msg = {
-  welcome: cfg => `สวัสดีค่ะ นี่คือ LINE ของ ${cfg.brand}\nถ้าเพิ่งสมัครใช้บริการ ให้พิมพ์รหัสผูกบัญชีที่แสดงบนหน้าจอหลังสมัคร (รูปแบบ AC-XXXXXX) ส่งมาในแชตนี้ ระบบจะส่งรหัสผ่านและแจ้งผลการเปิดใช้งานให้ทางนี้ค่ะ`,
+  welcome: cfg => `สวัสดีครับ นี่คือ LINE ของ ${cfg.brand}\nถ้าเพิ่งสมัครใช้บริการ ให้พิมพ์รหัสผูกบัญชีที่แสดงบนหน้าจอหลังสมัคร (รูปแบบ AC-XXXXXX) ส่งมาในแชตนี้ ระบบจะส่งรหัสผ่านและแจ้งผลการเปิดใช้งานให้ทางนี้ครับ`,
   unknown: cfg => `ไม่พบรหัสผูกบัญชี กรุณาพิมพ์รหัสรูปแบบ AC-XXXXXX ที่แสดงบนหน้าจอหลังสมัคร หรือติดต่อ ${cfg.sales_email}`,
-  linked: (cfg, d) => `ผูกบัญชี LINE กับ ${cfg.brand} เรียบร้อยค่ะ\n\nร้าน: ${d.company}\nรหัสร้าน: ${d.code}\nชื่อผู้ใช้: ${d.email}\nรหัสผ่านใหม่: ${d.password}\n\n${d.pending ? 'บัญชีอยู่ระหว่างรอผู้ให้บริการตรวจสอบและอนุมัติ เมื่อเปิดใช้งานแล้วจะแจ้งทาง LINE นี้ทันทีค่ะ' : `เข้าใช้งานได้ที่ ${d.url} (แนะนำให้เปลี่ยนรหัสผ่านหลังเข้าสู่ระบบครั้งแรก)`}`,
-  approved: (cfg, d) => `✅ ${cfg.brand} เปิดใช้งานบัญชีของ ${d.company} แล้วค่ะ\nทดลองใช้ฟรีถึงวันที่ ${d.until}\nเข้าสู่ระบบ: ${d.url}\nชื่อผู้ใช้: ${d.email}${d.password ? `\nรหัสผ่าน: ${d.password}` : ' (รหัสผ่านตามที่ได้รับตอนสมัคร)'}`,
+  linked: (cfg, d) => `ผูกบัญชี LINE กับ ${cfg.brand} เรียบร้อยครับ\n\nร้าน: ${d.company}\nรหัสร้าน: ${d.code}\nชื่อผู้ใช้: ${d.email}\nรหัสผ่านใหม่: ${d.password}\n\n${d.pending ? 'บัญชีอยู่ระหว่างรอผู้ให้บริการตรวจสอบและอนุมัติ เมื่อเปิดใช้งานแล้วจะแจ้งทาง LINE นี้ทันทีครับ' : `เข้าใช้งานได้ที่ ${d.url} (แนะนำให้เปลี่ยนรหัสผ่านหลังเข้าสู่ระบบครั้งแรก)`}`,
+  approved: (cfg, d) => `✅ ${cfg.brand} เปิดใช้งานบัญชีของ ${d.company} แล้วครับ\nทดลองใช้ฟรีถึงวันที่ ${d.until}\nเข้าสู่ระบบ: ${d.url}\nชื่อผู้ใช้: ${d.email}${d.password ? `\nรหัสผ่าน: ${d.password}` : ' (รหัสผ่านตามที่ได้รับตอนสมัคร)'}`,
   annual: (cfg, d) => `✅ ${cfg.brand}: เปิดใช้งานแพ็กเกจรายปีของ ${d.company} แล้ว ใช้งานได้ถึง ${d.until}${d.invoice_no ? `\nใบกำกับภาษีเลขที่ ${d.invoice_no} ดาวน์โหลดได้ในหน้าแพ็กเกจ` : ''}\nเข้าสู่ระบบ: ${d.url}`,
   rejected: (cfg, d) => `❌ ${cfg.brand}: การแจ้งชำระเงินของ ${d.company} ยอด ${d.amount} บาท ยังไม่ผ่านการตรวจสอบ${d.note ? `\nเหตุผล: ${d.note}` : ''}\nกรุณาตรวจสอบและแจ้งชำระเงินใหม่ หรือติดต่อ ${cfg.sales_email}`,
   reminder: (cfg, d) => `⏰ ${cfg.brand}: บัญชี ${d.company} (${d.label}) จะหมดอายุวันที่ ${d.expiry} (อีก ${d.days} วัน)\nชำระค่าบริการรายปี ${d.total} บาท (รวม VAT) แล้วแจ้งชำระเงินในระบบเพื่อใช้งานต่อเนื่อง\n${d.url}`,
   newpass: (cfg, d) => `🔑 ${cfg.brand}: ผู้ให้บริการรีเซ็ตรหัสผ่านของ ${d.company} แล้ว\nชื่อผู้ใช้: ${d.email}\nรหัสผ่านใหม่: ${d.password}\nเข้าสู่ระบบ: ${d.url}`,
 };
-module.exports = { configured, verifySignature, reply, push, genCode, findCode, msg, botInfo, getWebhook, setWebhook, testWebhook, ensureWebhook, status };
+module.exports = { configured, verifySignature, reply, push, profile, genCode, findCode, msg, botInfo, getWebhook, setWebhook, testWebhook, ensureWebhook, status };

@@ -483,6 +483,20 @@ ul.tick{list-style:none;display:grid;gap:0.6rem;margin-top:1.0667rem;font-size:0
 .st-inline{display:none}@media(max-width:64em){.st-inline{display:flex;align-items:center;gap:.4rem;margin-top:.3rem;font-weight:400}.tbl .st-col{display:none}}
 .kpilink{display:block;color:inherit;text-decoration:none;min-width:0}.kpilink .kpi{cursor:pointer;transition:border-color .15s,transform .15s}.kpilink:hover .kpi{border-color:var(--amber);transform:translateY(-1px)}
 .bottomnav.admin6{grid-template-columns:repeat(6,1fr)}
+.bottomnav.admin7{grid-template-columns:repeat(7,1fr)}.bottomnav.admin7 a{font-size:0.6rem}.bottomnav.admin7 a .ic{font-size:1.2rem}
+/* น้อง AC711: ปุ่มแชตลอยบนหน้าเว็บ */
+.acbot-fab{position:fixed;right:1.0667rem;bottom:1.0667rem;z-index:50;height:3.4667rem;padding:0 1.2rem 0 1.0667rem;border-radius:1.7333rem;border:none;background:var(--amber);color:#fff;font:inherit;font-weight:700;font-size:1rem;display:flex;align-items:center;gap:0.5333rem;box-shadow:0 0.4rem 1.2rem rgba(249,115,22,.45);cursor:pointer}
+.acbot-fab .ic{font-size:1.4667rem;line-height:1}.acbot-fab[hidden],.acbot[hidden]{display:none}
+.acbot{position:fixed;right:1.0667rem;bottom:5.3333rem;z-index:55;width:min(25rem,calc(100vw - 2.1333rem));height:min(35rem,calc(100dvh - 6.9333rem));background:#fff;border:1px solid var(--line);border-radius:1.0667rem;box-shadow:0 0.8rem 2.6667rem rgba(31,35,41,.25);display:flex;flex-direction:column;overflow:hidden}
+.acbot .bh{background:var(--amber);color:#fff;padding:0.8rem 0.5333rem 0.8rem 1.0667rem;display:flex;align-items:center;gap:0.6667rem}.acbot .bh b{font-size:1.0667rem;display:block}.acbot .bh small{display:block;opacity:.92;font-size:0.8rem}
+.acbot .bh button{margin-left:auto;background:none;border:none;color:#fff;font-size:1.3333rem;cursor:pointer;width:2.6667rem;height:2.6667rem;border-radius:0.5333rem}.acbot .bh button:hover{background:rgba(255,255,255,.18)}
+.acbot .bm{flex:1;overflow:auto;padding:0.9333rem;display:flex;flex-direction:column;gap:0.6667rem;background:var(--panel2)}
+.acbot .msg{max-width:86%;padding:0.6667rem 0.8667rem;border-radius:0.9333rem;line-height:1.65;font-size:1rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.acbot .msg.b{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:0.2667rem}.acbot .msg.u{background:var(--amber);color:#fff;align-self:flex-end;border-bottom-right-radius:0.2667rem}.acbot .msg.wait{color:var(--muted)}
+.acbot .bf{display:flex;gap:0.5333rem;padding:0.6667rem;border-top:1px solid var(--line);background:#fff}.acbot .bf input{flex:1;min-width:0;height:2.9333rem;border:1px solid var(--line2);border-radius:0.6667rem;padding:0 0.8rem;font:inherit;font-size:1rem}
+.acbot .bf button{height:2.9333rem;padding:0 1.0667rem;border:none;border-radius:0.6667rem;background:var(--amber);color:#fff;font:inherit;font-weight:700;cursor:pointer}.acbot .bf button:disabled{opacity:.5}
+.acbot .note{font-size:0.7333rem;color:var(--muted);text-align:center;padding:0 0.6667rem 0.5333rem;background:#fff}
+.botcode{font-size:2.4rem;font-weight:800;letter-spacing:0.3rem;color:var(--amber2);text-align:center;padding:0.5333rem 0}.botq{border:1px solid var(--line);border-radius:0.6667rem;padding:0.8rem;margin-top:0.6667rem;background:#fff}.botq .q{font-weight:700;line-height:1.6;overflow-wrap:anywhere}.botq .a{white-space:pre-wrap;line-height:1.65;margin-top:0.2667rem;overflow-wrap:anywhere}
 
 @media(max-width:30em){.site .nav .links .btn:not(.amber){display:none}.site .nav .links .btn.amber{padding:0 0.6667rem;font-size:0.8667rem;white-space:nowrap}.site .nav .langpick{max-width:4.8rem;padding:0 0.2667rem}}
 @media(max-width:47.5em){.tile{height:auto;min-height:9.3333rem}.tile .s,.tile .ell,.tile .f{white-space:normal}.tile .f{flex-wrap:wrap}.card h3,.ph h1,.row .m>b,.row .m>span,.kpi .lb{white-space:normal}.langpick{max-width:5.2rem;padding:0 0.2667rem}}
@@ -501,6 +515,36 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /* ===================== ภาษา: ไทย / English / ລາວ (พจนานุกรมข้อความหน้าจอ) ===================== */
 const I18N_DICT = [
+['น้อง AC711','Nong AC711','ນ້ອງ AC711'],
+['AI แชต','AI chat','AI ແຊັດ'],
+['AI แชตตอบลูกค้าใน LINE และหน้าเว็บ และการอนุมัติผ่าน LINE','AI chat for customers on LINE and the website, plus approvals via LINE','AI ແຊັດຕອບລູກຄ້າໃນ LINE ແລະໜ້າເວັບ ແລະການອະນຸມັດຜ່ານ LINE'],
+['AI แชตตอบลูกค้าใน LINE และหน้าเว็บ · รับแจ้งเตือนและอนุมัติผ่าน LINE ของแอดมิน','AI chat for customers on LINE and the website · alerts and approvals on the admin LINE','AI ແຊັດຕອບລູກຄ້າໃນ LINE ແລະໜ້າເວັບ · ຮັບແຈ້ງເຕືອນແລະອະນຸມັດຜ່ານ LINE ຂອງແອັດມິນ'],
+['ใช้ได้บนเซิร์ฟเวอร์จริงเท่านั้น','Available on the live server only','ໃຊ້ໄດ້ສະເພາະເຊີບເວີຈິງເທົ່ານັ້ນ'],
+['📲 LINE ของแอดมิน','📲 Admin LINE','📲 LINE ຂອງແອັດມິນ'],
+['ยังไม่มี LINE แอดมินที่ผูกไว้','No admin LINE linked yet','ຍັງບໍ່ມີ LINE ແອັດມິນທີ່ຜູກໄວ້'],
+['ยกเลิกการผูก','Unlink','ຍົກເລີກການຜູກ'],
+['🔑 ออกรหัสผูก LINE แอดมิน','🔑 Get admin LINE link code','🔑 ອອກລະຫັດຜູກ LINE ແອັດມິນ'],
+['🔔 ส่งการ์ดทดสอบ','🔔 Send test card','🔔 ສົ່ງບັດທົດສອບ'],
+['🤖 ตั้งค่าน้อง AC711','🤖 Nong AC711 settings','🤖 ຕັ້ງຄ່ານ້ອງ AC711'],
+['เปิดให้น้อง AC711 ตอบอัตโนมัติ (LINE และหน้าเว็บ)','Let Nong AC711 reply automatically (LINE and website)','ເປີດໃຫ້ນ້ອງ AC711 ຕອບອັດຕະໂນມັດ (LINE ແລະໜ້າເວັບ)'],
+['ข้อความทักทายบนหน้าเว็บ','Website greeting message','ຂໍ້ຄວາມທັກທາຍໃນໜ້າເວັບ'],
+['คำสั่งเพิ่มเติมถึงน้อง AC711 (เช่น โปรโมชั่นช่วงนี้ เรื่องที่ห้ามตอบ)','Extra instructions for Nong AC711 (e.g. current promotions, topics not to answer)','ຄຳສັ່ງເພີ່ມເຕີມເຖິງນ້ອງ AC711 (ເຊັ່ນ ໂປຣໂມຊັນຊ່ວງນີ້ ເລື່ອງທີ່ຫ້າມຕອບ)'],
+['จำนวนคำตอบสูงสุดต่อวัน (0 = ไม่จำกัด)','Maximum replies per day (0 = unlimited)','ຈຳນວນຄຳຕອບສູງສຸດຕໍ່ວັນ (0 = ບໍ່ຈຳກັດ)'],
+['สอนคำตอบ','Teach answer','ສອນຄຳຕອບ'],
+['ข้าม','Skip','ຂ້າມ'],
+['ไม่มีคำถามค้าง','No pending questions','ບໍ່ມີຄຳຖາມຄ້າງ'],
+['＋ เพิ่มคำตอบ','＋ Add answer','＋ ເພີ່ມຄຳຕອບ'],
+['เพิ่มคำตอบ','Add answer','ເພີ່ມຄຳຕອບ'],
+['แก้ไขคำตอบ','Edit answer','ແກ້ໄຂຄຳຕອບ'],
+['คำตอบที่ให้น้อง AC711 ใช้ตอบ','Answer for Nong AC711 to use','ຄຳຕອບທີ່ໃຫ້ນ້ອງ AC711 ໃຊ້ຕອບ'],
+['ยังไม่มีคำตอบที่สอนไว้ น้อง AC711 ตอบจากเนื้อหาเว็บไซต์และคู่มือผู้ใช้','No taught answers yet. Nong AC711 answers from the website content and user guide','ຍັງບໍ່ມີຄຳຕອບທີ່ສອນໄວ້ ນ້ອງ AC711 ຕອບຈາກເນື້ອຫາເວັບໄຊແລະຄູ່ມືຜູ້ໃຊ້'],
+['สอนคำตอบแล้วน้อง AC711 จะจำไว้ใช้ครั้งต่อไป ถ้าคำถามมาจาก LINE ระบบจะส่งคำตอบกลับไปหาลูกค้ารายนั้นด้วย','Once taught, Nong AC711 remembers the answer. If the question came from LINE, the answer is also sent back to that customer','ເມື່ອສອນແລ້ວ ນ້ອງ AC711 ຈະຈື່ໄວ້ໃຊ້ຄັ້ງຕໍ່ໄປ ຖ້າຄຳຖາມມາຈາກ LINE ລະບົບຈະສົ່ງຄຳຕອບກັບໄປຫາລູກຄ້າລາຍນັ້ນດ້ວຍ'],
+['สอบถามน้อง AC711','Ask Nong AC711','ສອບຖາມນ້ອງ AC711'],
+['ผู้ช่วย AI ตอบเรื่องระบบ ราคา และการสมัคร','AI assistant for system, pricing and sign-up questions','ຜູ້ຊ່ວຍ AI ຕອບເລື່ອງລະບົບ ລາຄາ ແລະການສະໝັກ'],
+['พิมพ์คำถามที่นี่','Type your question here','ພິມຄຳຖາມທີ່ນີ້'],
+['กำลังพิมพ์…','Typing…','ກຳລັງພິມ…'],
+['คำตอบสร้างโดย AI เรื่องที่ตอบไม่ได้จะส่งต่อให้แอดมิน','Answers are generated by AI. Questions it cannot answer are passed to an admin','ຄຳຕອບສ້າງໂດຍ AI ເລື່ອງທີ່ຕອບບໍ່ໄດ້ຈະສົ່ງຕໍ່ໃຫ້ແອັດມິນ'],
+['สวัสดีครับ ผมน้อง AC711 ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ','Hello, I am Nong AC711, the AI assistant for AC711. Ask me about the system, pricing, sign-up or how to use it.','ສະບາຍດີ ຂ້ອຍແມ່ນນ້ອງ AC711 ຜູ້ຊ່ວຍ AI ຂອງລະບົບ AC711 ສອບຖາມເລື່ອງລະບົບ ລາຄາ ການສະໝັກ ຫຼືວິທີໃຊ້ງານໄດ້ເລີຍ'],
 ['หน้าร้าน','Storefront','ໜ້າຮ້ານ'],
 ['หลังร้าน','Back office','ຫຼັງຮ້ານ'],
 ['วิเคราะห์ & AI','Analytics & AI','ວິເຄາະ & AI'],
@@ -2413,7 +2457,7 @@ const PAGE_TABS = {
 };
 const Pages = {};
 /* ===================== AC711 Cloud — เว็บไซต์ www.ac711.com / เข้าสู่ระบบ / สมัครทดลองใช้ฟรี 30 วัน ===================== */
-const APP_VERSION = '1.0.32';
+const APP_VERSION = '1.0.33';
 const LOGO_SVG = '<svg class="logo" viewBox="0 0 100 100" aria-label="AC711"><rect width="100" height="100" rx="20" fill="#F47920"/><text x="50" y="47" text-anchor="middle" font-family="Prompt,Arial,Helvetica,sans-serif" font-weight="800" font-size="38" letter-spacing="-1" fill="#fff">AC</text><text x="50" y="88" text-anchor="middle" font-family="Prompt,Arial,Helvetica,sans-serif" font-weight="800" font-size="44" letter-spacing="-1" fill="#fff">711</text></svg>';
 const PLAN = { name: 'AC711 Cloud รายปี', price: 18000, vat: 7, trial_days: 30, max_users: 10, site: 'www.ac711.com', sales_email: 'sale@ac711.com', privacy_version: '1.0', privacy_date: '5 กันยายน 2569', controller: '[ชื่อนิติบุคคลผู้ให้บริการ AC711]', dpo_email: '[อีเมลเจ้าหน้าที่คุ้มครองข้อมูลส่วนบุคคล]', address: '[ที่อยู่ผู้ให้บริการ]' };
 const Site = {
@@ -2673,17 +2717,18 @@ const Admin = {
     window.scrollTo(0, 0);
     if (!Admin.ok()) return Admin.loginPage();
     const p = q.p || 'dash'; const pend = Site.payments().filter(x => x.status === 'pending').length;
-    const NAVA = [['dash', '🏠', 'แดชบอร์ด'], ['tenants', '🏪', 'ผู้ใช้บริการ'], ['payments', '💳', 'แจ้งชำระเงิน', pend], ['usage', '📈', 'บันทึกการใช้งาน'], ['site', '🌐', 'เนื้อหาเว็บไซต์'], ['settings', '⚙️', 'ตั้งค่าแอดมิน']];
+    const NAVA = [['dash', '🏠', 'แดชบอร์ด'], ['tenants', '🏪', 'ผู้ใช้บริการ'], ['payments', '💳', 'แจ้งชำระเงิน', pend], ['usage', '📈', 'บันทึกการใช้งาน'], ['site', '🌐', 'เนื้อหาเว็บไซต์'], ['bot', '🤖', 'น้อง AC711'], ['settings', '⚙️', 'ตั้งค่าแอดมิน']];
     $('#root').innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><div class="mark">${LOGO_SVG}</div><b>AC711 Admin Console</b></div><div class="grow"></div><a class="btn sm" href="#/" target="_blank">🌐 ดูหน้าเว็บ</a><div class="userchip" id="aout" title="ออกจากระบบ"><div class="av">A</div><div class="t"><b>ผู้ดูแลระบบ</b><span>ออกจากระบบ</span></div></div></header>
       <nav class="side"><div class="grp">หลังบ้าน</div>${NAVA.map(([id, ic, l, n]) => `<a href="#/admin?p=${id}" class="${p === id ? 'on' : ''}"><span class="ic">${ic}</span><span class="lb">${l}</span>${n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav><main class="main" id="main"></main>
-      <nav class="bottomnav admin6">${NAVA.map(([id, ic, l, n]) => `<a href="#/admin?p=${id}" class="${p === id ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('บันทึกการใช้งาน', 'การใช้งาน').replace('เนื้อหาเว็บไซต์', 'เว็บไซต์').replace('ตั้งค่าแอดมิน', 'ตั้งค่า')}${n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav></div>`;
+      <nav class="bottomnav admin7">${NAVA.map(([id, ic, l, n]) => `<a href="#/admin?p=${id}" class="${p === id ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('บันทึกการใช้งาน', 'การใช้งาน').replace('เนื้อหาเว็บไซต์', 'เว็บไซต์').replace('ตั้งค่าแอดมิน', 'ตั้งค่า').replace('น้อง AC711', 'AI แชต')}${n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('')}</nav></div>`;
     $('#aout').onclick = () => { sessionStorage.removeItem('ac711_admin_ok'); Admin.go('dash'); };
-    ({ dash: Admin.dash, tenants: Admin.tenants, payments: Admin.paymentsPage, usage: Admin.usagePage, site: Admin.sitePage, settings: Admin.settingsPage }[p] || Admin.dash)($('#main'), q);
+    ({ dash: Admin.dash, tenants: Admin.tenants, payments: Admin.paymentsPage, usage: Admin.usagePage, site: Admin.sitePage, bot: Admin.botPage, settings: Admin.settingsPage }[p] || Admin.dash)($('#main'), q);
   },
   loginPage() {
     $('#root').innerHTML = `<div class="auth">${I18N.pick('float')}<form class="authbox" id="af">${Site.brand('Admin Console · หลังบ้านผู้ให้บริการ')}<h1>เข้าสู่ระบบผู้ดูแล</h1><div class="sub">สำหรับผู้ให้บริการ AC711 เท่านั้น</div><div class="f"><label><span>ชื่อผู้ใช้</span><input id="au" autofocus autocomplete="username"></label><label><span>รหัสผ่าน</span><input id="ap" type="password" autocomplete="current-password"></label><button class="btn amber lg block" type="submit">เข้าสู่ระบบ</button></div><div class="authlinks"><a href="#/">กลับหน้าเว็บไซต์</a><span class="muted small">ค่าเริ่มต้น admin / admin711</span></div></form></div>`;
     $('#af').onsubmit = e => { e.preventDefault(); const a = Admin.admin(); if ($('#au').value.trim() === a.user && $('#ap').value === a.password) { sessionStorage.setItem('ac711_admin_ok', '1'); Site.log('admin_login', 'admin', { tenant: 'ผู้ดูแลระบบ', user: 'admin' }); Admin.render({ p: 'dash' }); } else UI.err('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'); };
   },
+  botPage(main) { main.innerHTML = Admin.head('น้อง AC711', 'AI แชตตอบลูกค้าใน LINE และหน้าเว็บ และการอนุมัติผ่าน LINE') + '<div class="card"><b>ใช้ได้บนเซิร์ฟเวอร์จริงเท่านั้น</b><div class="small muted mt">โหมดสาธิตในเบราว์เซอร์ไม่มีการเชื่อม LINE และ AI เปิดจาก www.ac711.com เพื่อใช้งานเมนูนี้</div></div>'; },
   head(t, sub = '', acts = '') { return `<div class="ph"><h1>${t}</h1><div class="act">${acts}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`; },
   storageInfo() {
     const s = Admin.cache?.storage; if (!s) return '';
@@ -2986,6 +3031,80 @@ if (IS_SERVER) {
       $('#exp').onclick = async () => { try { const d = await Admin.req('/admin/export'); const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' })); a2.download = `ac711-tenants-${new Date().toISOString().slice(0, 10)}.json`; a2.click(); } catch (e) { UI.err(e.message); } };
     },
   });
+
+  /* ---------- น้อง AC711: หลังบ้าน (ผูก LINE แอดมิน ตั้งค่า AI สอนคำตอบ) ---------- */
+  Admin.botPage = async main => {
+    main.innerHTML = Admin.head('น้อง AC711', 'AI แชตตอบลูกค้าใน LINE และหน้าเว็บ · รับแจ้งเตือนและอนุมัติผ่าน LINE ของแอดมิน') + '<div id="botbox" class="muted">กำลังโหลด…</div>';
+    let d; try { d = await Admin.req('/admin/bot'); } catch (e) { $('#botbox').textContent = e.message; return; }
+    const qa = (title, q = '', a = '', lockQ = false) => new Promise(res => { const m = UI.modal({ title, size: '', body: `<div class="f"><label><span>คำถาม</span><textarea id="bq" rows="2" data-noi18n ${lockQ ? 'readonly' : ''}></textarea></label><label><span>คำตอบที่ให้น้อง AC711 ใช้ตอบ</span><textarea id="ba" rows="6" data-noi18n></textarea></label></div>`, foot: '<button class="btn ghost" id="nb">ยกเลิก</button><button class="btn amber" id="yb">💾 บันทึก</button>', onClose: () => res(null) }); $('#bq', m.el).value = q; $('#ba', m.el).value = a; (lockQ ? $('#ba', m.el) : $('#bq', m.el)).focus(); $('#nb', m.el).onclick = m.close; $('#yb', m.el).onclick = () => { const out = { question: $('#bq', m.el).value.trim(), answer: $('#ba', m.el).value.trim() }; if (!out.question || !out.answer) return UI.err('กรอกคำถามและคำตอบ'); res(out); m.close(); }; });
+    const call = async (path, opt, okMsg) => { try { d = await Admin.req(path, opt); draw(); if (okMsg) UI.ok(okMsg); return d; } catch (e) { UI.err(e.message); return null; } };
+    const draw = () => {
+      const box = $('#botbox'); if (!box) return; box.className = '';
+      const aiTxt = d.ai_ready ? `<b class="green">เชื่อม Claude แล้ว ✔</b> <span class="muted" data-noi18n>(${esc(d.model)})</span>` : '<b class="red">ยังไม่ใส่ ANTHROPIC_API_KEY</b> ตอบได้เฉพาะคำถามที่ตรงกับคำตอบที่สอนไว้ คำถามอื่นส่งเข้า LINE แอดมิน';
+      box.innerHTML = `<div class="grid g2">
+        <div class="card"><h3>📲 LINE ของแอดมิน</h3><div class="small" style="line-height:1.9">ผู้สมัครใหม่ การแจ้งชำระเงิน และคำถามที่น้อง AC711 ตอบไม่ได้ จะส่งเข้า LINE ที่ผูกไว้ พร้อมปุ่มอนุมัติ (ต้องกดยืนยันอีกครั้งก่อนมีผล)<br>สถานะ LINE บนเซิร์ฟเวอร์: ${d.line_configured ? '<b class="green">เชื่อมแล้ว ✔</b>' : '<b class="red">ยังไม่ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN / LINE_CHANNEL_SECRET</b>'}</div>
+          ${d.admins.length ? d.admins.map(a => `<div class="botq flex between"><div><b data-noi18n>${esc(a.name || 'LINE')}</b><div class="small muted">ผูกเมื่อ ${esc(dt(a.linked_at))}</div></div><button class="btn sm ghost red" data-unlink="${esc(a.id)}">ยกเลิกการผูก</button></div>`).join('') : '<div class="botq muted">ยังไม่มี LINE แอดมินที่ผูกไว้</div>'}
+          <div id="codebox"></div>
+          <div class="flex mt" style="flex-wrap:wrap"><button class="btn amber" id="b_code" ${d.line_configured ? '' : 'disabled'}>🔑 ออกรหัสผูก LINE แอดมิน</button><button class="btn" id="b_test" ${d.admins.length ? '' : 'disabled'}>🔔 ส่งการ์ดทดสอบ</button></div></div>
+        <div class="card"><h3>🤖 ตั้งค่าน้อง AC711</h3><div class="small" style="line-height:1.9">AI: ${aiTxt}<br>ตอบไปแล้ววันนี้ <b>${d.used_today}</b> / ${d.daily_limit || 'ไม่จำกัด'} ครั้ง · คู่มือผู้ใช้: ${d.guide_loaded ? 'โหลดแล้ว ✔' : '<b class="red">ไม่พบไฟล์คู่มือ</b>'}</div>
+          <div class="f mt"><label class="chk" style="flex-direction:row"><input type="checkbox" id="b_on" ${d.enabled ? 'checked' : ''}><span>เปิดให้น้อง AC711 ตอบอัตโนมัติ (LINE และหน้าเว็บ)</span></label>
+          <label><span>ข้อความทักทายบนหน้าเว็บ</span><textarea id="b_greet" rows="2" data-noi18n></textarea></label>
+          <label><span>คำสั่งเพิ่มเติมถึงน้อง AC711 (เช่น โปรโมชั่นช่วงนี้ เรื่องที่ห้ามตอบ)</span><textarea id="b_extra" rows="4" data-noi18n></textarea></label>
+          <label><span>จำนวนคำตอบสูงสุดต่อวัน (0 = ไม่จำกัด)</span><input id="b_limit" type="number" min="0" value="${+d.daily_limit || 0}"></label>
+          <button class="btn amber" id="b_save">💾 บันทึก</button></div></div></div>
+        <div class="card mt"><h3>❓ คำถามที่ยังตอบไม่ได้ (${d.unanswered.length})</h3><div class="small muted">สอนคำตอบแล้วน้อง AC711 จะจำไว้ใช้ครั้งต่อไป ถ้าคำถามมาจาก LINE ระบบจะส่งคำตอบกลับไปหาลูกค้ารายนั้นด้วย</div>
+          ${d.unanswered.length ? d.unanswered.map(u => `<div class="botq"><div class="flex between" style="gap:0.6667rem;flex-wrap:wrap"><div style="flex:1;min-width:12rem"><div class="q" data-noi18n>#${u.id} ${esc(u.question)}</div><div class="small muted">${u.channel === 'line' ? 'LINE' : 'หน้าเว็บ'} · ${esc(dt(u.created_at))}</div></div><div class="flex"><button class="btn sm amber" data-teach="${u.id}">สอนคำตอบ</button><button class="btn sm ghost" data-skip="${u.id}">ข้าม</button></div></div></div>`).join('') : '<div class="botq muted">ไม่มีคำถามค้าง</div>'}</div>
+        <div class="card mt"><div class="flex between"><h3>📚 คำตอบที่สอนไว้ (${d.faq.length})</h3><button class="btn sm amber" id="b_add">＋ เพิ่มคำตอบ</button></div>
+          ${d.faq.length ? d.faq.map(f => `<div class="botq"><div class="flex between" style="gap:0.6667rem;flex-wrap:wrap"><div style="flex:1;min-width:12rem"><div class="q" data-noi18n>${esc(f.question)}</div><div class="a" data-noi18n>${esc(f.answer)}</div></div><div class="flex"><button class="btn sm" data-edit="${f.id}">แก้ไข</button><button class="btn sm ghost red" data-del="${f.id}">ลบ</button></div></div></div>`).join('') : '<div class="botq muted">ยังไม่มีคำตอบที่สอนไว้ น้อง AC711 ตอบจากเนื้อหาเว็บไซต์และคู่มือผู้ใช้</div>'}</div>`;
+      $('#b_greet').value = d.greeting || ''; $('#b_extra').value = d.extra || '';
+      $('#b_save').onclick = () => call('/admin/bot', { method: 'PUT', body: { enabled: $('#b_on').checked, greeting: $('#b_greet').value, extra: $('#b_extra').value, daily_limit: +$('#b_limit').value || 0 } }, 'บันทึกแล้ว').then(() => Site.loadCfg());
+      $('#b_code').onclick = async () => { try { const r = await Admin.req('/admin/bot/admin-code', { method: 'POST' }); const oa = Site.cfg().line_oa_id || 'LINE Official Account'; $('#codebox').innerHTML = `<div class="botq" style="border:2px solid var(--amber)"><div class="small">1) เปิดแชต LINE <b data-noi18n>${esc(oa)}</b> จากมือถือของคุณ<br>2) พิมพ์ข้อความนี้ส่งในแชต (ใช้ได้ ${r.minutes} นาที ใช้ได้ครั้งเดียว)</div><div class="botcode" data-noi18n>แอดมิน ${esc(r.code)}</div><div class="small muted">ส่งแล้วกดเมนู น้อง AC711 อีกครั้งเพื่อดูผลการผูก</div></div>`; } catch (e) { UI.err(e.message); } };
+      $('#b_test').onclick = async () => { try { const r = await Admin.req('/admin/bot/test', { method: 'POST' }); r.ok ? UI.ok('ส่งการ์ดทดสอบเข้า LINE แอดมินแล้ว') : UI.err('ส่งไม่สำเร็จ ตรวจสอบว่าแอดมินยังเป็นเพื่อนกับ LINE OA'); } catch (e) { UI.err(e.message); } };
+      $('#b_add').onclick = async () => { const r = await qa('เพิ่มคำตอบ'); if (r) call('/admin/bot/faq', { method: 'POST', body: r }, 'บันทึกแล้ว'); };
+      box.onclick = async e => { const t = e.target.closest('[data-unlink],[data-teach],[data-skip],[data-edit],[data-del]'); if (!t) return; const ds = t.dataset;
+        if (ds.unlink) { if (await UI.confirm('ยกเลิกการผูก LINE แอดมิน', 'LINE นี้จะไม่ได้รับแจ้งเตือนและกดอนุมัติไม่ได้อีก?')) call('/admin/bot/admins/' + encodeURIComponent(ds.unlink), { method: 'DELETE' }, 'ยกเลิกการผูกแล้ว'); }
+        else if (ds.teach) { const u = d.unanswered.find(x => x.id === +ds.teach); const r = u && await qa('สอนคำตอบ', u.question, '', true); if (r) { const o = await call(`/admin/bot/unanswered/${u.id}/teach`, { method: 'POST', body: { answer: r.answer } }); if (o) UI.ok(o.pushed ? 'จำคำตอบแล้ว และส่งคำตอบกลับให้ลูกค้าทาง LINE แล้ว' : 'จำคำตอบแล้ว'); } }
+        else if (ds.skip) call('/admin/bot/unanswered/' + ds.skip, { method: 'DELETE' });
+        else if (ds.edit) { const f = d.faq.find(x => x.id === +ds.edit); const r = f && await qa('แก้ไขคำตอบ', f.question, f.answer); if (r) call('/admin/bot/faq/' + f.id, { method: 'PUT', body: r }, 'บันทึกแล้ว'); }
+        else if (ds.del) { if (await UI.confirm('ลบคำตอบ', 'ลบคำตอบที่สอนไว้รายการนี้?')) call('/admin/bot/faq/' + ds.del, { method: 'DELETE' }, 'ลบแล้ว'); } };
+    };
+    draw();
+  };
+
+  /* ---------- น้อง AC711: แชตบนหน้าเว็บ (เฉพาะหน้าเว็บไซต์/สมัคร/เข้าสู่ระบบ ไม่แสดงในแอปร้านและ Admin Console) ---------- */
+  const Bot = {
+    KEY: 'ac711_bot_chat', fab: null, box: null, busy: false,
+    state() { try { const o = JSON.parse(sessionStorage.getItem(Bot.KEY) || 'null'); if (o && o.sid && Array.isArray(o.msgs)) return o; } catch { } return { sid: 'w' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36), msgs: [] }; },
+    keep(st) { try { sessionStorage.setItem(Bot.KEY, JSON.stringify({ sid: st.sid, msgs: st.msgs.slice(-20) })); } catch { } },
+    ensure() {
+      if (Bot.fab) return;
+      const fab = document.createElement('button'); fab.className = 'acbot-fab'; fab.type = 'button'; fab.hidden = true; fab.innerHTML = '<span class="ic">💬</span><span>สอบถามน้อง AC711</span>';
+      const box = document.createElement('div'); box.className = 'acbot'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'น้อง AC711');
+      box.innerHTML = '<div class="bh"><div><b>น้อง AC711</b><small>ผู้ช่วย AI ตอบเรื่องระบบ ราคา และการสมัคร</small></div><button type="button" aria-label="ปิด">✕</button></div><div class="bm" aria-live="polite"></div><form class="bf"><input maxlength="500" placeholder="พิมพ์คำถามที่นี่" autocomplete="off"><button type="submit">ส่ง</button></form><div class="note">คำตอบสร้างโดย AI เรื่องที่ตอบไม่ได้จะส่งต่อให้แอดมิน</div>';
+      document.body.append(fab, box); Bot.fab = fab; Bot.box = box;
+      fab.onclick = () => { box.hidden = !box.hidden; if (!box.hidden) { Bot.paint(); $('input', box).focus(); } };
+      $('.bh button', box).onclick = () => { box.hidden = true; };
+      $('form', box).onsubmit = e => { e.preventDefault(); Bot.send(); };
+    },
+    paint(wait = false) {
+      const st = Bot.state(); const bm = $('.bm', Bot.box); const g = cfgCache?.bot?.greeting || '';
+      bm.innerHTML = (g ? `<div class="msg b">${esc(g)}</div>` : '') + st.msgs.map(m => `<div class="msg ${m.role === 'user' ? 'u' : 'b'}" data-noi18n>${esc(m.content)}</div>`).join('') + (wait ? '<div class="msg b wait">กำลังพิมพ์…</div>' : '');
+      bm.scrollTop = bm.scrollHeight;
+    },
+    async send() {
+      const inp = $('input', Bot.box), btn = $('.bf button', Bot.box); const text = inp.value.trim(); if (!text || Bot.busy) return;
+      const st = Bot.state(); st.msgs.push({ role: 'user', content: text }); Bot.keep(st); inp.value = ''; Bot.busy = true; btn.disabled = true; Bot.paint(true);
+      let reply; try { reply = (await PF('/chat', { method: 'POST', body: { sid: st.sid, messages: st.msgs.slice(-10) } }, null)).text; } catch (e) { reply = e.message; }
+      const s2 = Bot.state(); s2.msgs.push({ role: 'assistant', content: reply || '' }); Bot.keep(s2); Bot.busy = false; btn.disabled = false; Bot.paint(); inp.focus();
+    },
+    sync() {
+      const on = !!cfgCache?.bot?.enabled && !!document.querySelector('#root .site, #root .auth') && !location.hash.startsWith('#/admin');
+      if (!on && !Bot.fab) return; Bot.ensure(); Bot.fab.hidden = !on; if (!on) Bot.box.hidden = true;
+    },
+  };
+  { const lc = Site.loadCfg; Site.loadCfg = async () => { const r = await lc(); Bot.sync(); return r; };
+    const watch = () => { const root = document.getElementById('root'); if (!root) return; new MutationObserver(() => Bot.sync()).observe(root, { childList: true }); window.addEventListener('hashchange', () => setTimeout(Bot.sync, 0)); Bot.sync(); };
+    if (document.getElementById('root')) watch(); else document.addEventListener('DOMContentLoaded', watch); }
 }
 
 const App = {
