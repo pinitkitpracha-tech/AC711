@@ -223,7 +223,7 @@ AC711 เป็นเว็บแอป (PWA) ติดตั้งลงหน�
 1. สร้าง LINE OA ที่ manager.line.biz → เปิดใช้ Messaging API → ที่ developers.line.biz คัดลอก *Channel access token (long-lived)* และ *Channel secret*
 2. ตั้งค่าบน Render → Environment: `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_CHANNEL_SECRET` แล้ว deploy ใหม่
 3. ใน LINE Developers ตั้ง Webhook URL เป็น `https://www.ac711.com/api/platform/line/webhook` เปิด *Use webhook* และปิดข้อความตอบกลับอัตโนมัติของ LINE OA (Auto-response)
-4. ใน Admin Console ใส่ LINE ID (เช่น @ac711) หรือลิงก์เพิ่มเพื่อน (https://lin.ee/xxxx) การ์ดจะขึ้น "เชื่อมต่อ Messaging API แล้ว"
+4. LINE ID ค่าเริ่มต้นคือ @ac711 (เปลี่ยนได้ใน Admin Console) เมื่อเซิร์ฟเวอร์เริ่มทำงานพร้อม token ระบบจะ **ลงทะเบียน Webhook URL กับ LINE ให้เอง** และในการ์ดมีปุ่ม "ตรวจสอบและตั้งค่า Webhook LINE" แสดงชื่อบอท, Webhook URL ที่ LINE บันทึก, สถานะ Use webhook และผลทดสอบส่งข้อความเข้า Webhook
 
 เมื่อตั้งค่าครบ หน้าหลังสมัครจะแสดงกล่องเขียว **รับรหัสผ่านและการแจ้งเตือนทาง LINE** พร้อมปุ่มเพิ่มเพื่อน (QR บนคอมพิวเตอร์) และรหัสผูกบัญชีรูปแบบ `AC-XXXXXX` ผู้สมัครส่งรหัสนี้ในแชต ระบบจะ
 - ผูกบัญชีกับ LINE และตอบกลับ **รหัสผ่านใหม่** รหัสร้าน และลิงก์เข้าสู่ระบบทันที

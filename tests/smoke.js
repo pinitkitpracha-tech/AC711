@@ -16,7 +16,8 @@ const http = require('http');
 const crypto = require('crypto');
 /* LINE stub: จำลอง api.line.me เก็บข้อความ reply/push ที่เซิร์ฟเวอร์ส่งออก */
 const LINE_PORT = PORT + 100; const LINE_SECRET = 'smoke-line-secret'; const lineOut = [];
-const lineStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { lineOut.push({ path: req.url, auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); }); });
+let stubWebhook = { endpoint: '', active: false };
+const lineStub = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { const body = JSON.parse(b || '{}'); lineOut.push({ method: req.method, path: req.url, auth: req.headers.authorization, body }); let out = {}; if (req.url === '/v2/bot/info') out = { userId: 'Ubot', basicId: '@ac711test', displayName: 'AC711 Test Bot' }; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'GET') out = stubWebhook; else if (req.url === '/v2/bot/channel/webhook/endpoint' && req.method === 'PUT') stubWebhook = { endpoint: body.endpoint, active: true }; else if (req.url === '/v2/bot/channel/webhook/test') out = { success: true, timestamp: new Date().toISOString(), statusCode: 200, reason: 'OK', detail: '200' }; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
 const lineSign = body => crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
 const ENV = { ...process.env, PORT: String(PORT), DATA_DIR, JWT_SECRET: 'smoke-test-secret', ADMIN_PASSWORD: 'admin711', BASE_URL: S, SAVE_DELAY_MS: '100', LINE_CHANNEL_ACCESS_TOKEN: 'smoke-line-token', LINE_CHANNEL_SECRET: LINE_SECRET, LINE_API_BASE: `http://127.0.0.1:${LINE_PORT}` };
 let proc = null; let passed = 0;
@@ -201,6 +202,10 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
       ok('follow event gets welcome reply', lineOut.some(x => x.body.replyToken === 'rt-f' && /AC-XXXXXX/.test(x.body.messages[0].text)));
       ok('LINE code verifies the account instead of email → login OK', !!pw2 && (await api('POST', '/api/ac711/auth/login', { username: em2, password: pw2 })).status === 200);
       const t2 = (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em2); ok('LINE-verified tenant is on trial', t2.status[0] === 'trial' && t2.user.line_user_id === 'Uline999');
+      await new Promise(r => setTimeout(r, 300)); const reg = lineOut.find(x => x.method === 'PUT' && x.path === '/v2/bot/channel/webhook/endpoint'); ok('server registered its webhook URL with LINE at startup', !!reg && reg.body.endpoint === S + '/api/platform/line/webhook', JSON.stringify(reg?.body));
+      const lst = await api('GET', '/api/platform/admin/line/status', null, at); ok('admin LINE status: bot name + webhook endpoint', lst.status === 200 && lst.d.bot.name === 'AC711 Test Bot' && lst.d.webhook.endpoint === S + '/api/platform/line/webhook' && lst.d.webhook.active === true, JSON.stringify(lst.d));
+      const lsu = await api('POST', '/api/platform/admin/line/setup', {}, at); ok('admin LINE setup: webhook test succeeds', lsu.status === 200 && lsu.d.setup.test.success === true && lsu.d.setup.endpoint === S + '/api/platform/line/webhook', JSON.stringify(lsu.d.setup));
+      ok('default site config carries LINE ID @ac711', require('../src/site-defaults.json').line_oa_id === '@ac711');
       ok('unknown code gets a help reply', await (async () => { const ev3 = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt-3', source: { userId: 'Unew' }, message: { type: 'text', text: 'hello' } }] }); await fetch(S + '/api/platform/line/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-line-signature': lineSign(ev3) }, body: ev3 }); await new Promise(r => setTimeout(r, 300)); return lineOut.some(x => x.body.replyToken === 'rt-3' && /ไม่พบรหัส/.test(x.body.messages[0].text)); }));
     }
     // ---------- จำกัดจำนวนผู้ใช้ต่อร้าน (ค่าเริ่มต้น 10) ----------

@@ -8,7 +8,16 @@ const API = process.env.LINE_API_BASE || 'https://api.line.me';
 const configured = !!(TOKEN && SECRET);
 
 function verifySignature(sig, raw) { if (!SECRET || !sig || !raw) return false; const h = crypto.createHmac('sha256', SECRET).update(raw).digest('base64'); return h.length === sig.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(sig)); }
-async function call(p, body) { if (!TOKEN) return { sent: false }; const r = await fetch(API + p, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(`LINE ${p} → ${r.status} ${(await r.text().catch(() => '')).slice(0, 200)}`); return { sent: true }; }
+async function req(method, p, body) { const r = await fetch(API + p, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN }, body: body ? JSON.stringify(body) : undefined }); const txt = await r.text().catch(() => ''); let j = {}; try { j = txt ? JSON.parse(txt) : {}; } catch { j = { raw: txt.slice(0, 200) }; } if (!r.ok) { const e = new Error(`LINE ${method} ${p} → ${r.status} ${j.message || txt.slice(0, 200)}`); e.status = r.status; throw e; } return j; }
+async function call(p, body) { if (!TOKEN) return { sent: false }; await req('POST', p, body); return { sent: true }; }
+/* Management API: ข้อมูลบอท / Webhook (ให้เซิร์ฟเวอร์ลงทะเบียน Webhook URL เองและทดสอบได้จาก Admin Console) */
+const botInfo = () => req('GET', '/v2/bot/info');
+const getWebhook = () => req('GET', '/v2/bot/channel/webhook/endpoint').catch(e => (e.status === 404 ? { endpoint: '', active: false } : Promise.reject(e)));
+const setWebhook = endpoint => req('PUT', '/v2/bot/channel/webhook/endpoint', { endpoint });
+const testWebhook = endpoint => req('POST', '/v2/bot/channel/webhook/test', { endpoint });
+/* ตั้ง Webhook URL ให้ตรงกับเซิร์ฟเวอร์นี้ (เรียกตอนสตาร์ทและจากปุ่มใน Admin Console) */
+async function ensureWebhook(endpoint) { if (!configured) return { configured: false }; const cur = await getWebhook(); let changed = false; if (cur.endpoint !== endpoint) { await setWebhook(endpoint); changed = true; } const after = changed ? await getWebhook() : cur; let test = null; try { test = await testWebhook(endpoint); } catch (e) { test = { success: false, reason: e.message }; } return { configured: true, endpoint: after.endpoint || endpoint, active: !!after.active, changed, test }; }
+async function status(endpoint) { if (!configured) return { configured: false }; const out = { configured: true, expected: endpoint }; try { const b = await botInfo(); out.bot = { name: b.displayName, basic_id: b.basicId, picture: b.pictureUrl || '', premium_id: b.premiumId || '' }; } catch (e) { out.error = e.message; return out; } try { const w = await getWebhook(); out.webhook = { endpoint: w.endpoint || '', active: !!w.active }; } catch (e) { out.webhook = { endpoint: '', active: false, error: e.message }; } return out; }
 const texts = m => [].concat(m).filter(Boolean).map(t => ({ type: 'text', text: String(t).slice(0, 4900) }));
 const reply = (replyToken, m) => call('/v2/bot/message/reply', { replyToken, messages: texts(m) });
 const push = (to, m) => to ? call('/v2/bot/message/push', { to, messages: texts(m) }) : Promise.resolve({ sent: false });
@@ -27,4 +36,4 @@ const msg = {
   reminder: (cfg, d) => `⏰ ${cfg.brand}: บัญชี ${d.company} (${d.label}) จะหมดอายุวันที่ ${d.expiry} (อีก ${d.days} วัน)\nชำระค่าบริการรายปี ${d.total} บาท (รวม VAT) แล้วแจ้งชำระเงินในระบบเพื่อใช้งานต่อเนื่อง\n${d.url}`,
   newpass: (cfg, d) => `🔑 ${cfg.brand}: ผู้ให้บริการรีเซ็ตรหัสผ่านของ ${d.company} แล้ว\nชื่อผู้ใช้: ${d.email}\nรหัสผ่านใหม่: ${d.password}\nเข้าสู่ระบบ: ${d.url}`,
 };
-module.exports = { configured, verifySignature, reply, push, genCode, findCode, msg };
+module.exports = { configured, verifySignature, reply, push, genCode, findCode, msg, botInfo, getWebhook, setWebhook, testWebhook, ensureWebhook, status };
