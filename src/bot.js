@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS bot_usage (day TEXT PRIMARY KEY, n INTEGER DEFAULT 0)
 `);
 
 const NAME = 'น้อง AC711';
-const MODEL = process.env.BOT_MODEL || 'claude-haiku-5-5';
+const MODEL = process.env.BOT_MODEL || 'claude-sonnet-5-5';
 const DEFAULTS = { enabled: true, greeting: 'สวัสดีครับ ผมน้อง AC711 ผู้ช่วย AI ของระบบ AC711 สอบถามเรื่องระบบ ราคา การสมัคร หรือวิธีใช้งานได้เลยครับ', extra: '', daily_limit: 500, admins: [] };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 

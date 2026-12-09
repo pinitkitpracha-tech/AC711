@@ -97,7 +97,7 @@ npm test                    # build + smoke test 190 ข้อ (ใช้ฐา�
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | ส่งอีเมลจริง (ตั้งแล้วบนเซิร์ฟเวอร์จริง) |
 | `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_CHANNEL_SECRET` | LINE OA @ac711 (ตั้งแล้ว ระบบลงทะเบียน webhook เองเมื่อเริ่มทำงาน) |
 | `ANTHROPIC_API_KEY`, `AI_MODEL` | (ไม่บังคับ) ผู้ช่วย AI ในร้าน และน้อง AC711 ใช้ Claude จริง |
-| `BOT_MODEL` | (ไม่บังคับ) โมเดลของน้อง AC711 ค่าเริ่มต้น `claude-haiku-5-5` |
+| `BOT_MODEL` | (ไม่บังคับ) โมเดลของน้อง AC711 ค่าเริ่มต้น `claude-sonnet-5-5` |
 | `SAVE_DELAY_MS` | (ทดสอบ) หน่วงการบันทึกข้อมูลร้าน |
 
 ## 6. งานที่ทำเสร็จล่าสุด (เรียงจากใหม่ไปเก่า)
