@@ -19,6 +19,8 @@ services:
         value: 22.22.2
       - key: TRUST_PROXY
         value: "1"
+      - key: TZ
+        value: Asia/Bangkok   # เวลาไทย (วันสมัคร วันหมดอายุ บันทึกการใช้งาน)
       - key: BASE_URL
         value: https://www.ac711.com   # ใช้สร้างลิงก์ในอีเมล — ถ้าโดเมนยังไม่พร้อม ใส่ URL ของ Render ชั่วคราว
       - key: JWT_SECRET

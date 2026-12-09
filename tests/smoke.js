@@ -154,6 +154,10 @@ const ok = (name, cond, extra = '') => { assert.ok(cond, name + (extra ? ' — '
     ok('reset password via link', (await api('POST', '/api/platform/reset', { t: rt, password: 'newpass123' })).status === 200 && (await api('POST', '/api/ac711/auth/login', { username: email, password: 'newpass123' })).status === 200);
     ok('delete tenant', (await api('POST', `/api/platform/admin/tenants/${t.id}/delete`, {}, at)).status === 200 && (await api('POST', '/api/ac711/auth/login', { username: email, password: 'newpass123' })).status === 401);
     { const su2 = await api('POST', '/api/platform/signup', { form: { email: 'after-delete' + Date.now() + '@example.com', name: 'ข', company: 'ร้านหลังลบ', phone: '0812345678', province: 'x', branches: 1 }, consent: { terms: true } }); ok('signup still works after a tenant was deleted', su2.status === 200 && /^S\d{4}$/.test(su2.d.mail_preview.data.code), JSON.stringify(su2.d).slice(0, 120)); }
+    { const em = 'annual-first' + Date.now() + '@example.com'; const su3 = await api('POST', '/api/platform/signup', { form: { email: em, name: 'ค', company: 'ร้านอนุมัติก่อนยืนยัน', phone: '0812345678', province: 'x', branches: 1 }, consent: { terms: true } });
+      const t3 = (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em); ok('unverified sign-up listed as pending', t3 && t3.status[0] === 'pending');
+      ok('admin activates annual before email verification', (await api('POST', `/api/platform/admin/tenants/${t3.id}/activate`, {}, at)).status === 200);
+      const vt3 = su3.d.mail_preview.data.url.split('t=')[1]; ok('verify after activation keeps annual plan', (await api('POST', '/api/platform/verify', { t: vt3 })).status === 200 && (await api('GET', '/api/platform/admin/tenants', null, at)).d.find(x => x.owner_email === em).status[0] === 'annual'); }
     ok('SPA fallback serves index', (await fetch(S + '/some/deep/link')).status === 200);
     ok('unknown api → 404 json', (await api('GET', '/api/nothing')).status === 404);
     console.log(`\n✅ ผ่านทั้งหมด ${passed} ข้อ`);

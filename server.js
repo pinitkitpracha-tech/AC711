@@ -1,4 +1,5 @@
 'use strict';
+process.env.TZ = process.env.TZ || 'Asia/Bangkok'; // เวลาไทยสำหรับวันสมัคร/วันหมดอายุ/บันทึกการใช้งาน (ตั้ง TZ อื่นได้ใน env)
 /* server.js — AC711 Cloud: เว็บไซต์ + API ของร้าน (หลายผู้เช่า) + API ฝั่งผู้ให้บริการ/แอดมิน */
 const path = require('path');
 const fs = require('fs');
